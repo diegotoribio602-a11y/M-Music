@@ -950,14 +950,17 @@ class MainActivity : FragmentActivity() {
                                 mediaItem: MediaItem?,
                                 reason: Int,
                             ) {
-                                // The user started new music: open the full
-                                // player automatically so its controls (title,
-                                // like, share, download, shuffle, repeat,
-                                // previous/next, play/pause) are in focus right
-                                // away, instead of leaving only the mini player.
-                                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
-                                    mediaItem != null
-                                ) {
+                                // Diego wants the full player to open after
+                                // EVERY song, including automatic track
+                                // changes: when a song ends and the next one
+                                // starts by itself, the player opens too, so
+                                // its controls (title, like, share, download,
+                                // shuffle, repeat, previous/next, play/pause)
+                                // are in focus right away, instead of leaving
+                                // only the mini player. (v1.7: the
+                                // PLAYLIST_CHANGED-only limit from v1.6 was
+                                // removed at Diego's request.)
+                                if (mediaItem != null) {
                                     playerBottomSheetState.expandSoft()
                                 }
                             }
