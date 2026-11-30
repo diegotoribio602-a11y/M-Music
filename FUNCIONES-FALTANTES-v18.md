@@ -112,6 +112,21 @@ entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.9.
     canciones se vuelven a descargar (el teléfono guarda el archivo otra
     vez con otro nombre); saltar las que ya están guardadas queda para
     v2.0, igual que seguir descargando con la app cerrada (WorkManager).
+11. Descarga de álbum completo VISIBLE (pedido de Diego 2026-11-30
+    14:34 CST): la descarga de TODO el álbum SÍ existía en v1.8 (en el
+    menú del álbum: "Descargar" para escuchar sin internet y "Descargar
+    audio como archivos"), pero el botón que abre ese menú no tenía
+    nombre para el lector de pantalla y Diego no lo encontraba, así que
+    solo podía descargar canción por canción. En v1.9: el botón del menú
+    del álbum ahora se anuncia como "Menú del álbum", el botón de Me
+    gusta como "Me gusta" / "Quitar me gusta", y hay un botón directo y
+    grande "Descargar álbum completo" en la pantalla del álbum que
+    descarga todas las canciones de una vez (para escuchar sin internet;
+    si ya está descargado, quita la descarga; si está descargando, la
+    cancela). Verificado en código: tanto "Descargar" como "Descargar
+    audio como archivos" encolan TODAS las canciones del álbum, no una
+    por una. También se rotularon los botones de menú y Me gusta sin
+    nombre en las pantallas de lista (local y en línea).
 
 No entraron en v1.9 (se dejan para después, con motivo):
 - #146 Modo prestado — APLAZADO: se solapa con el bloqueo de la app (#147,
@@ -127,12 +142,32 @@ No entraron en v1.9 (se dejan para después, con motivo):
 - #62 Bajar en varios tramos a la vez — no se intentó en v1.9 (la descarga
   en un solo tramo con reintento entero sigue valiendo).
 
+## v2.0 — PRIMERO (decisión de Diego 2026-11-30 14:35 CST)
+
+1. "Mis archivos" — ALTERNATIVA ELEGIDA POR DIEGO a #45 (ver abajo):
+   sección en M Music que lee los archivos de audio del teléfono
+   (carpeta Música, vía MediaStore: MP3, M4A, FLAC, OGG, WMA), los lista
+   y los reproduce dentro de M Music, con opción de añadirlos a listas,
+   todo rotulado en español para lector de pantalla. NO hace falta subir
+   nada a ningún lado: solo leer y reproducir del teléfono.
+   Notas de diseño para v2.0: consultar MediaStore Audio
+   (EXTERNAL_CONTENT_URI) con los tipos MIME de audio; reproducir
+   archivos locales con ExoPlayer mediante su Uri (la cola actual usa
+   MediaMetadata de YouTube Music — habrá que ver cómo encaja un archivo
+   local en la cola y en el minirreproductor); añadir a lista requiere
+   una entrada local en la base de datos. El flujo de subida de archivos
+   a YouTube Music YA existe en la app (botón de subir en Biblioteca →
+   Canciones), pero "Mis archivos" NO sube nada: es solo lectura local.
+   Permiso necesario: lectura de audio del teléfono (READ_MEDIA_AUDIO
+   en Android 13+, o el permiso de almacenamiento en versiones viejas).
+
 ## Pendientes para v1.10 y siguientes (por prioridad)
 
 ### Biblioteca y listas
-- #45 Subir tus propias canciones — NO se puede con la API actual de
-  YouTube Music que usa la aplicación (innertubex no tiene subida);
-  queda bloqueado salvo que aparezca otra vía.
+- #45 Subir tus propias canciones — SUSTITUIDA POR DECISIÓN DE DIEGO
+  (2026-11-30 14:35 CST): en vez de subir las canciones a YouTube Music
+  (innertubex no tiene API de subida, bloqueado), se hace "Mis archivos"
+  (v2.0, primero). #45 queda CERRADA como "no se hace": no reintentarlo.
 
 ### Descargas
 - #62 Bajar en varios tramos a la vez — no implementado en v1.8 (descarga

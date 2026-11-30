@@ -1056,6 +1056,11 @@
     <string name="fingerprint_title">Confirm with your fingerprint</string>
     <string name="fingerprint_download_subtitle">Confirm to download this audio as a file.</string>
     <string name="fingerprint_cancelled">Download cancelled.</string>
+    <string name="album_menu">Album menu</string>
+    <string name="playlist_menu">Playlist menu</string>
+    <string name="download_album">Download full album</string>
+    <string name="downloading_album">Downloading album…</string>
+    <string name="remove_album_download">Remove album download</string>
     <string name="download_all_playlists">Download all playlists</string>
     <string name="download_all_playlists_desc">When downloading a playlist, also download all your other saved playlists, one after another.</string>
     <string name="batch_download_started">Downloading all playlists, one after another.</string>

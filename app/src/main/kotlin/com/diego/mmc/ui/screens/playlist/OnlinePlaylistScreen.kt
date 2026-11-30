@@ -671,7 +671,11 @@ private fun OnlinePlaylistHeader(
                             painterResource(
                                 if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border,
                             ),
-                        contentDescription = null,
+                        // Botón sin nombre antes: el lector no lo anunciaba.
+                        contentDescription =
+                            stringResource(
+                                if (dbPlaylist?.playlist?.bookmarkedAt != null) R.string.unlike else R.string.like,
+                            ),
                         tint =
                             if (dbPlaylist?.playlist?.bookmarkedAt != null) {
                                 MaterialTheme.colorScheme.error
@@ -736,7 +740,9 @@ private fun OnlinePlaylistHeader(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        // Botón sin nombre antes: el lector no lo anunciaba
+                        // y no se encontraba el menú de la lista.
+                        contentDescription = stringResource(R.string.playlist_menu),
                         modifier = Modifier.size(24.dp),
                     )
                 }

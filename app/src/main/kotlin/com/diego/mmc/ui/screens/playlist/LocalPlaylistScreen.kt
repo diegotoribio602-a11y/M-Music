@@ -1438,7 +1438,9 @@ fun LocalPlaylistHeader(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
+                        // Botón sin nombre antes: el lector no lo anunciaba
+                        // y no se encontraba el menú de la lista.
+                        contentDescription = stringResource(R.string.playlist_menu),
                         modifier = Modifier.size(24.dp),
                     )
                 }

@@ -939,6 +939,11 @@
     <string name="fingerprint_title">Confirma con tu huella</string>
     <string name="fingerprint_download_subtitle">Confirma para descargar este audio como archivo.</string>
     <string name="fingerprint_cancelled">Descarga cancelada.</string>
+    <string name="album_menu">Menú del álbum</string>
+    <string name="playlist_menu">Menú de la lista</string>
+    <string name="download_album">Descargar álbum completo</string>
+    <string name="downloading_album">Descargando álbum…</string>
+    <string name="remove_album_download">Quitar descarga del álbum</string>
     <string name="download_all_playlists">Descargar todas las listas</string>
     <string name="download_all_playlists_desc">Al descargar una lista, descargar también todas las demás listas guardadas, una tras otra.</string>
     <string name="batch_download_started">Descargando todas las listas, una tras otra.</string>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEachReversed
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.diego.mmc.LocalDatabase
@@ -80,6 +83,7 @@ import com.diego.mmc.R
 import com.diego.mmc.constants.HideExplicitKey
 import com.diego.mmc.constants.HideVideoSongsKey
 import com.diego.mmc.db.entities.Album
+import com.diego.mmc.playback.ExoDownloadService
 import com.diego.mmc.playback.queues.LocalAlbumRadio
 import com.diego.mmc.ui.component.ClickableArtistText
 import com.diego.mmc.ui.component.IconButton
@@ -320,7 +324,11 @@ fun AlbumScreen(
                                                 R.drawable.favorite_border
                                             },
                                         ),
-                                    contentDescription = null,
+                                    // Botón sin nombre antes: el lector no lo anunciaba.
+                                    contentDescription =
+                                        stringResource(
+                                            if (albumWithSongs.album.bookmarkedAt != null) R.string.unlike else R.string.like,
+                                        ),
                                     tint =
                                         if (albumWithSongs.album.bookmarkedAt != null) {
                                             MaterialTheme.colorScheme.error
@@ -383,11 +391,62 @@ fun AlbumScreen(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.more_vert),
-                                    contentDescription = null,
+                                    // Botón sin nombre antes: el lector no lo
+                                    // anunciaba y Diego no encontraba el menú.
+                                    contentDescription = stringResource(R.string.album_menu),
                                     modifier = Modifier.size(24.dp),
                                 )
                             }
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Descarga directa del álbum completo (pedido de Diego
+                    // 2026-11-30): todas las canciones de una vez, sin
+                    // tener que buscarlo dentro del menú. Hace lo mismo
+                    // que "Descargar" del menú del álbum.
+                    Button(
+                        onClick = {
+                            val songs = albumWithSongs.songs
+                            when (downloadState) {
+                                Download.STATE_COMPLETED, Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                    songs.forEach { song ->
+                                        DownloadService.sendRemoveDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            song.id,
+                                            false,
+                                        )
+                                    }
+                                }
+
+                                else -> {
+                                    songs.forEach { downloadUtil.download(it) }
+                                }
+                            }
+                        },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp)
+                                .height(56.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.download),
+                            contentDescription = null,
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text =
+                                stringResource(
+                                    when (downloadState) {
+                                        Download.STATE_COMPLETED -> R.string.remove_album_download
+                                        Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> R.string.downloading_album
+                                        else -> R.string.download_album
+                                    },
+                                ),
+                        )
                     }
                 }
             }
