@@ -44,7 +44,7 @@ class VoiceAnnouncer(
      */
     fun availableEngines(): List<TextToSpeech.EngineInfo> =
         try {
-            val intent = Intent(TextToSpeech.Engine.ACTION_TTS_SERVICE)
+            val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
             val pm = context.packageManager
             val services =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -56,7 +56,11 @@ class VoiceAnnouncer(
             services.mapNotNull { resolve ->
                 val serviceInfo = resolve.serviceInfo ?: return@mapNotNull null
                 val label = resolve.loadLabel(pm)?.toString().orEmpty()
-                TextToSpeech.EngineInfo(serviceInfo.packageName, label, 0)
+                TextToSpeech.EngineInfo().apply {
+                    name = serviceInfo.packageName
+                    this.label = label
+                    icon = 0
+                }
             }
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Could not list TTS engines")
