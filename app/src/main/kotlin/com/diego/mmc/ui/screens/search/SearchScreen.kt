@@ -233,6 +233,17 @@ fun SearchScreen(
 
     val onSearchFromSuggestion: (String) -> Unit = { searchQuery -> handleSearch(searchQuery) }
 
+    // Hint text for the search field, computed here (in @Composable scope)
+    // because stringResource() cannot be called inside a semantics{} block.
+    // Used both as the placeholder and as the field's screen-reader label.
+    val searchHint =
+        stringResource(
+            when (searchSource) {
+                SearchSource.LOCAL -> R.string.search_library
+                SearchSource.ONLINE -> R.string.search_yt_music
+            },
+        )
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -253,13 +264,7 @@ fun SearchScreen(
                                     // it is announced as a bare "edit box" and a blind
                                     // user cannot tell it is the search field.
                                     .semantics {
-                                        contentDescription =
-                                            stringResource(
-                                                when (searchSource) {
-                                                    SearchSource.LOCAL -> R.string.search_library
-                                                    SearchSource.ONLINE -> R.string.search_yt_music
-                                                },
-                                            )
+                                        contentDescription = searchHint
                                     }
                                     // Show the keyboard whenever the field gains focus,
                                     // however focus got there: the auto-request on entry
