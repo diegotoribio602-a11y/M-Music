@@ -37,7 +37,7 @@ class VoiceAnnouncer(
      */
     fun availableEngines(): List<TextToSpeech.EngineInfo> =
         try {
-            TextToSpeech.getEngines(context)
+            TextToSpeech.getEngines()
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Could not list TTS engines")
             emptyList()
