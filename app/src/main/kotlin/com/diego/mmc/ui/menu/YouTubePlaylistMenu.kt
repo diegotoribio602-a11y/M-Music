@@ -240,7 +240,9 @@ fun YouTubePlaylistMenu(
                             } else {
                                 LocalContentColor.current
                             },
-                        contentDescription = null,
+                        contentDescription = if (dbPlaylist?.playlist?.bookmarkedAt !=
+                                    null
+                                ) stringResource(R.string.unlike) else stringResource(R.string.like),
                     )
                 }
             }

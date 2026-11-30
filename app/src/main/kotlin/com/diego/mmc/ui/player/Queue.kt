@@ -866,7 +866,7 @@ fun Queue(
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.more_vert),
-                                                        contentDescription = null,
+                                                        contentDescription = stringResource(R.string.more_options),
                                                     )
                                                 }
                                             }
@@ -877,7 +877,7 @@ fun Queue(
                                                 ) {
                                                     Icon(
                                                         painter = painterResource(R.drawable.drag_handle),
-                                                        contentDescription = null,
+                                                        contentDescription = stringResource(R.string.drag_to_reorder),
                                                     )
                                                 }
                                             }
@@ -979,7 +979,7 @@ fun Queue(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.playlist_play),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.play_next),
                                             )
                                         }
                                         IconButton(
@@ -992,7 +992,7 @@ fun Queue(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.queue_music),
-                                                contentDescription = null,
+                                                contentDescription = stringResource(R.string.add_to_queue),
                                             )
                                         }
                                     }
@@ -1074,7 +1074,7 @@ fun Queue(
                         ) {
                             Icon(
                                 painter = painterResource(if (locked) R.drawable.lock else R.drawable.lock_open),
-                                contentDescription = null,
+                                contentDescription = if (locked) stringResource(R.string.unlock_queue) else stringResource(R.string.lock_queue),
                             )
                         }
                     }
@@ -1128,7 +1128,7 @@ fun Queue(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.close),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.exit_selection),
                         )
                     }
                     Text(
@@ -1163,7 +1163,7 @@ fun Queue(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.more_vert),
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.more_options),
                             tint = LocalContentColor.current,
                         )
                     }
@@ -1220,7 +1220,7 @@ fun Queue(
                 val finalAlpha = if (!isListenTogetherGuest) baseAlpha else 0.3f
                 Icon(
                     painter = painterResource(R.drawable.shuffle),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.shuffle),
                     modifier = Modifier.alpha(finalAlpha),
                 )
             }
@@ -1247,7 +1247,7 @@ fun Queue(
                                 else -> throw IllegalStateException()
                             },
                         ),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.repeat),
                     modifier = Modifier.alpha(finalAlpha),
                 )
             }

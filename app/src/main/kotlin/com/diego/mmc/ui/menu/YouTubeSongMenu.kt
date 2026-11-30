@@ -267,7 +267,7 @@ fun YouTubeSongMenu(
                 Icon(
                     painter = painterResource(if (isFavorite) R.drawable.favorite else R.drawable.favorite_border),
                     tint = if (isFavorite) MaterialTheme.colorScheme.error else LocalContentColor.current,
-                    contentDescription = null,
+                    contentDescription = if (isFavorite) stringResource(R.string.unlike) else stringResource(R.string.like),
                 )
             }
         },  

@@ -77,7 +77,17 @@ fun BoxScope.HideOnScrollFAB(
             ) {
                 Icon(
                     painter = painterResource(icon),
-                    contentDescription = null,
+                    // The icon varies by caller (shuffle / mic / upload /
+                    // library toggle), so label it from the icon itself.
+                    contentDescription =
+                        stringResource(
+                            when (icon) {
+                                R.drawable.shuffle -> R.string.shuffle
+                                R.drawable.mic -> R.string.recognize_music
+                                R.drawable.upload -> R.string.upload
+                                else -> R.string.toggle_library_source
+                            },
+                        ),
                 )
             }
         }

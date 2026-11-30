@@ -243,7 +243,7 @@ fun QueueMenu(
                     ),
                     tint = if (isFavorite) MaterialTheme.colorScheme.error
                     else LocalContentColor.current,
-                    contentDescription = null,
+                    contentDescription = if (isFavorite) stringResource(R.string.unlike) else stringResource(R.string.like),
                 )
             }
         },

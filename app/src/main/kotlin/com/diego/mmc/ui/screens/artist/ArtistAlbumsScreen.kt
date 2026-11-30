@@ -6,6 +6,7 @@
 package com.diego.mmc.ui.screens.artist
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -150,7 +151,7 @@ fun ArtistAlbumsScreen(
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.arrow_back),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.back),
                     )
                 }
             },

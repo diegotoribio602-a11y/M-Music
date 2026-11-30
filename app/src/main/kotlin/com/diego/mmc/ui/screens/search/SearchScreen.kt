@@ -8,6 +8,7 @@ package com.diego.mmc.ui.screens.search
 import android.content.Context
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,6 +26,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -45,15 +48,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -103,31 +103,82 @@ fun SearchScreen(
     var isHandlingScrollToTop by remember { mutableStateOf(false) }
     var isSearchFieldFocused by remember { mutableStateOf(false) }
 
-    // Show the keyboard for the search field. The Compose controller alone is
-    // not enough: it can be null / not ready yet, and show() is a no-op when
-    // the field has no input connection, so fall back to InputMethodManager
-    // posted on the view, which runs after the IME connection is ready.
-    // Also make sure the view itself has focus first: with a screen reader
-    // active the IME will not open for a view that never took focus.
+    // Show the keyboard for the search field, escalating the request.
+    // What v1.2 and v1.3 both tried — Compose's keyboardController.show()
+    // and InputMethodManager.showSoftInput(SHOW_IMPLICIT) — never opened
+    // the keyboard on Diego's phone. SHOW_IMPLICIT means "the user did not
+    // explicitly request the keyboard", and the system may refuse it when
+    // focus was gained through accessibility (a screen reader's double-tap
+    // is not a touch gesture, so the request looks non-user-initiated).
+    // The last step therefore uses SHOW_FORCED, which is an explicit user
+    // request and is honoured. Every attempt logs its result
+    // (showSoftInput returns false when the IME refuses) together with
+    // isActive/isAcceptingText, so a future failure can be diagnosed
+    // from logcat instead of guessing.
     fun showKeyboard() {
+        val focusOk =
+            try {
+                focusRequester.requestFocus()
+            } catch (e: Exception) {
+                Log.w("SearchScreen", "requestFocus failed", e)
+                false
+            }
         view.requestFocus()
         keyboardController?.show()
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         view.postDelayed({
-            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            val shown = imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT) == true
+            Log.d(
+                "SearchScreen",
+                "showKeyboard implicit: shown=$shown active=${imm?.isActive(view)} " +
+                    "accepting=${imm?.isAcceptingText} focusOk=$focusOk focused=$isSearchFieldFocused",
+            )
         }, 150)
-        // Second attempt, in case the first one raced the IME connection.
+        // Escalation: if the IME still is not accepting text, the implicit
+        // request was refused — force it as an explicit user request.
         view.postDelayed({
-            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            if (imm?.isAcceptingText != true) {
+                val shown = imm?.showSoftInput(view, InputMethodManager.SHOW_FORCED) == true
+                Log.d(
+                    "SearchScreen",
+                    "showKeyboard forced: shown=$shown active=${imm?.isActive(view)} " +
+                        "accepting=${imm?.isAcceptingText}",
+                )
+            }
         }, 400)
     }
 
-    // Interaction source for the search field: a screen reader's double-tap
-    // performs a click (press) on the field, but that press does not always
-    // give the field input focus (and without focus the keyboard never
-    // opens). So on every press, explicitly request focus and show the
-    // keyboard, instead of relying on the default tap-to-focus behaviour.
+    // Explicit "open keyboard" fallback, wired to the visible button next
+    // to the field. If even the forced request fails, tell the user with a
+    // message instead of failing silently, so the failure is reported.
+    fun openKeyboardExplicit() {
+        showKeyboard()
+        view.postDelayed({
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            if (imm?.isAcceptingText != true) {
+                Log.w(
+                    "SearchScreen",
+                    "Keyboard could not be opened: active=${imm?.isActive(view)} " +
+                        "accepting=${imm?.isAcceptingText}",
+                )
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.keyboard_could_not_open),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }, 800)
+    }
+
+    // Interaction source for the search field: a real touch press on the
+    // field does not always give it input focus, so on every press,
+    // explicitly request focus and show the keyboard instead of relying
+    // on the default tap-to-focus behaviour. NOTE: a screen reader's
+    // double-tap performs an accessibility click, which does NOT emit a
+    // PressInteraction — so this handler never fires for a screen-reader
+    // user. The reliable paths for them are the onFocusChanged handler
+    // below (focus gained through the accessibility click) and the
+    // explicit "Abrir teclado" button.
     val searchFieldInteractionSource = remember { MutableInteractionSource() }
     LaunchedEffect(searchFieldInteractionSource) {
         searchFieldInteractionSource.interactions.collect { interaction ->
@@ -234,8 +285,8 @@ fun SearchScreen(
     val onSearchFromSuggestion: (String) -> Unit = { searchQuery -> handleSearch(searchQuery) }
 
     // Hint text for the search field, computed here (in @Composable scope)
-    // because stringResource() cannot be called inside a semantics{} block.
-    // Used both as the placeholder and as the field's screen-reader label.
+    // because stringResource() cannot be called inside a Modifier lambda.
+    // Used as the placeholder and as the field's screen-reader label.
     val searchHint =
         stringResource(
             when (searchSource) {
@@ -252,7 +303,16 @@ fun SearchScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        BasicTextField(
+                        // Material3 TextField, not a bare BasicTextField: it
+                        // brings the full IME integration (focus, input
+                        // connection, keyboard handling) that BasicTextField
+                        // leaves to the caller. Its placeholder is the
+                        // accessible name — a forced contentDescription on
+                        // an editable field can mask the text the user
+                        // types from the screen reader, so none is set
+                        // here (v1.3 set one and the keyboard still never
+                        // opened).
+                        TextField(
                             value = query,
                             onValueChange = { query = it },
                             interactionSource = searchFieldInteractionSource,
@@ -260,12 +320,6 @@ fun SearchScreen(
                                 Modifier
                                     .weight(1f)
                                     .focusRequester(focusRequester)
-                                    // Label the field for screen readers: without this
-                                    // it is announced as a bare "edit box" and a blind
-                                    // user cannot tell it is the search field.
-                                    .semantics {
-                                        contentDescription = searchHint
-                                    }
                                     // Show the keyboard whenever the field gains focus,
                                     // however focus got there: the auto-request on entry
                                     // or the user tapping the field (including a
@@ -284,27 +338,8 @@ fun SearchScreen(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 16.sp,
                                 ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            placeholder = { Text(text = searchHint) },
                             singleLine = true,
-                            decorationBox = { innerTextField ->
-                                if (query.text.isEmpty()) {
-                                    Text(
-                                        text =
-                                            stringResource(
-                                                when (searchSource) {
-                                                    SearchSource.LOCAL -> R.string.search_library
-                                                    SearchSource.ONLINE -> R.string.search_yt_music
-                                                },
-                                            ),
-                                        style =
-                                            TextStyle(
-                                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                                                fontSize = 16.sp,
-                                            ),
-                                    )
-                                }
-                                innerTextField()
-                            },
                             keyboardOptions =
                                 KeyboardOptions(
                                     imeAction = ImeAction.Search,
@@ -313,9 +348,26 @@ fun SearchScreen(
                                 KeyboardActions(
                                     onSearch = { onSearch(query.text) },
                                 ),
+                            colors =
+                                TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    disabledContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    cursorColor = MaterialTheme.colorScheme.primary,
+                                ),
                         )
 
                         Row {
+                            // Explicit fallback: if the keyboard still does
+                            // not open when the field is tapped, this button
+                            // forces it open as an explicit user request
+                            // (SHOW_FORCED) and reports it if even that
+                            // fails, instead of failing silently.
+                            TextButton(onClick = { openKeyboardExplicit() }) {
+                                Text(text = stringResource(R.string.open_keyboard))
+                            }
                             if (query.text.isNotEmpty()) {
                                 IconButton(onClick = { query = TextFieldValue("") }) {
                                     Icon(

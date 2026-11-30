@@ -410,7 +410,7 @@ fun CommunityPlaylistCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_widget_play),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.play),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(24.dp),
                     )
@@ -431,7 +431,7 @@ fun CommunityPlaylistCard(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.radio),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.start_radio),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(24.dp),
                     )
@@ -491,7 +491,7 @@ fun CommunityPlaylistCard(
                 ) {
                     Icon(
                         painter = painterResource(if (isBookmarked) R.drawable.library_add_check else R.drawable.library_add),
-                        contentDescription = null,
+                        contentDescription = if (isBookmarked) stringResource(R.string.remove_from_library) else stringResource(R.string.add_to_library),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(24.dp),
                     )
@@ -1825,7 +1825,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             painter = painterResource(R.drawable.more_vert),
-                                                            contentDescription = null,
+                                                            contentDescription = stringResource(R.string.more_options),
                                                         )
                                                     }
                                                 },
@@ -2148,7 +2148,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             painter = painterResource(R.drawable.more_vert),
-                                                            contentDescription = null,
+                                                            contentDescription = stringResource(R.string.more_options),
                                                         )
                                                     }
                                                 },
@@ -2376,7 +2376,7 @@ fun HomeScreen(
                                                         ) {
                                                             Icon(
                                                                 painter = painterResource(R.drawable.more_vert),
-                                                                contentDescription = null,
+                                                                contentDescription = stringResource(R.string.more_options),
                                                             )
                                                         }
                                                     },
