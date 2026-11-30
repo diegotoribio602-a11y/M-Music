@@ -480,7 +480,7 @@ fun AlbumMenu(
         item {
             Material3MenuGroup(
                 items =
-                    listOf(
+                    listOfNotNull(
                         when (downloadState) {
                             STATE_COMPLETED -> {
                                 Material3MenuItemData(

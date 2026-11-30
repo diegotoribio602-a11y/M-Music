@@ -272,7 +272,6 @@ fun SongMenu(
             },
         )
     }
-    }
 
     var showChoosePlaylistDialog by rememberSaveable {
         mutableStateOf(false)
