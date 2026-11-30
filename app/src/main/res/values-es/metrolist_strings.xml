@@ -939,6 +939,12 @@
     <string name="fingerprint_title">Confirma con tu huella</string>
     <string name="fingerprint_download_subtitle">Confirma para descargar este audio como archivo.</string>
     <string name="fingerprint_cancelled">Descarga cancelada.</string>
+    <string name="download_all_playlists">Descargar todas las listas</string>
+    <string name="download_all_playlists_desc">Al descargar una lista, descargar también todas las demás listas guardadas, una tras otra.</string>
+    <string name="batch_download_started">Descargando todas las listas, una tras otra.</string>
+    <string name="batch_download_running">Ya hay una descarga de listas en curso.</string>
+    <string name="batch_download_playlist">Descargando lista %1$d de %2$d: %3$s</string>
+    <string name="batch_download_done">Listas descargadas: %1$d de %2$d (%3$d canciones, %4$d fallaron)</string>
     <string name="low_vision_mode">Modo de baja visión</string>
     <string name="low_vision_mode_desc">Alto contraste (fondo negro) y letra de al menos el 130% en toda la aplicación.</string>
     <string name="color_blind_mode">Modo para daltonismo</string>

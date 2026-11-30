@@ -1056,6 +1056,12 @@
     <string name="fingerprint_title">Confirm with your fingerprint</string>
     <string name="fingerprint_download_subtitle">Confirm to download this audio as a file.</string>
     <string name="fingerprint_cancelled">Download cancelled.</string>
+    <string name="download_all_playlists">Download all playlists</string>
+    <string name="download_all_playlists_desc">When downloading a playlist, also download all your other saved playlists, one after another.</string>
+    <string name="batch_download_started">Downloading all playlists, one after another.</string>
+    <string name="batch_download_running">A playlist batch download is already running.</string>
+    <string name="batch_download_playlist">Downloading playlist %1$d of %2$d: %3$s</string>
+    <string name="batch_download_done">Playlists downloaded: %1$d of %2$d (%3$d songs, %4$d failed)</string>
     <string name="low_vision_mode">Low vision mode</string>
     <string name="low_vision_mode_desc">High contrast (black background) and text at least 130% across the whole app.</string>
     <string name="color_blind_mode">Color blind mode</string>

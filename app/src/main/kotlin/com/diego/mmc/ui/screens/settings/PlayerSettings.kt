@@ -46,6 +46,7 @@ import com.diego.mmc.constants.AssistantTtsRateKey
 import com.diego.mmc.constants.AudioExportFormat
 import com.diego.mmc.constants.AudioExportFormatKey
 import com.diego.mmc.constants.OfflineListeningKey
+import com.diego.mmc.constants.DownloadAllPlaylistsKey
 import com.diego.mmc.constants.RequireFingerprintForDownloadKey
 import com.diego.mmc.utils.BackgroundWorkScheduler
 import com.diego.mmc.constants.AudioNormalizationKey
@@ -264,6 +265,14 @@ fun PlayerSettings(
         rememberPreference(
             RequireFingerprintForDownloadKey,
             defaultValue = false
+        )
+    // Descarga en lote de listas (pedido de Diego 2026-11-30): al descargar
+    // en una lista se descargan todas las demás guardadas, una tras otra.
+    // Activado por defecto, como lo pidió Diego.
+    val (downloadAllPlaylists, onDownloadAllPlaylistsChange) =
+        rememberPreference(
+            DownloadAllPlaylistsKey,
+            defaultValue = true
         )
     // M Music v1.9 (#53): escuchar sin conexión programado.
     val (offlineListening, onOfflineListeningChange) = rememberPreference(
@@ -1051,6 +1060,28 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { onRequireFingerprintForDownloadChange(!requireFingerprintForDownload) }
+                ),
+                // Descarga en lote de listas (pedido de Diego 2026-11-30).
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.download),
+                    title = { Text(stringResource(R.string.download_all_playlists)) },
+                    description = { Text(stringResource(R.string.download_all_playlists_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = downloadAllPlaylists,
+                            onCheckedChange = onDownloadAllPlaylistsChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (downloadAllPlaylists) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onDownloadAllPlaylistsChange(!downloadAllPlaylists) }
                 ),
                 // M Music v1.9 (#53): escuchar sin conexión programado.
                 Material3SettingsItem(

@@ -98,6 +98,20 @@ entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.9.
 9. #144 Modo para daltonismo — en Ajustes → Apariencia: el color del tema
    pasa a azul seguro para daltonismo (paleta Okabe-Ito, 0xFF0072B2) y el
    color dinámico de la carátula no lo cambia mientras está activo.
+10. Descarga en lote de listas — NUEVA, fuera del inventario de 162
+    (pedido de Diego 2026-11-30 14:12 CST): al darle a descargar en UNA
+    lista se descargan automáticamente TODAS las demás listas guardadas,
+    una tras otra, con el mismo mecanismo de descarga como archivos de
+    v1.8 (a Música/M Music). La lista tocada va primera. Cada canción se
+    descarga una sola vez por lote aunque esté en varias listas. Aviso por
+    lista con su nombre (el lector de pantalla lo anuncia) y resumen al
+    final. Interruptor en Ajustes del reproductor ("Descargar todas las
+    listas", ACTIVADO por defecto, como lo pidió Diego) para poder
+    descargar una sola lista cuando quiera. Si ya hay un lote en curso no
+    se lanza otro. Limitación: si se vuelve a lanzar el lote otro día, las
+    canciones se vuelven a descargar (el teléfono guarda el archivo otra
+    vez con otro nombre); saltar las que ya están guardadas queda para
+    v2.0, igual que seguir descargando con la app cerrada (WorkManager).
 
 No entraron en v1.9 (se dejan para después, con motivo):
 - #146 Modo prestado — APLAZADO: se solapa con el bloqueo de la app (#147,

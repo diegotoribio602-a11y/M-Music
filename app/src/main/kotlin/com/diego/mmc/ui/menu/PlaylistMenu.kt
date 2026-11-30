@@ -49,9 +49,11 @@ import com.diego.mmc.LocalDownloadUtil
 import com.diego.mmc.LocalListenTogetherManager
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
+import com.diego.mmc.constants.DownloadAllPlaylistsKey
 import com.diego.mmc.constants.RequireFingerprintForDownloadKey
 import com.diego.mmc.db.entities.Playlist
 import com.diego.mmc.db.entities.PlaylistFolderEntity
+import com.diego.mmc.playback.PlaylistBatchDownloader
 import com.diego.mmc.db.entities.PlaylistSong
 import com.diego.mmc.db.entities.Song
 import com.diego.mmc.db.entities.SpeedDialItem
@@ -139,6 +141,12 @@ fun PlaylistMenu(
     val fingerprintTitleStr = stringResource(R.string.fingerprint_title)
     val fingerprintSubtitleStr = stringResource(R.string.fingerprint_download_subtitle)
     val fingerprintCancelledStr = stringResource(R.string.fingerprint_cancelled)
+    // Descarga en lote de listas (pedido de Diego 2026-11-30): al
+    // descargar en una lista se descargan todas las demás guardadas.
+    val downloadAllPlaylists by rememberPreference(
+        DownloadAllPlaylistsKey,
+        defaultValue = true,
+    )
 
     if (showMoveToFolderDialog) {
         val currentFolderId = dbPlaylist?.playlist?.folderId
@@ -666,19 +674,25 @@ fun PlaylistMenu(
                                                 Toast.makeText(context, fingerprintCancelledStr, Toast.LENGTH_SHORT).show()
                                             },
                                         ) {
-                                            Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
-                                            coroutineScope.launch {
-                                                val summary =
-                                                    audioFileExporter.exportSongs(songs.map { it.toExportTrack() })
-                                                Toast.makeText(
-                                                    context,
-                                                    if (summary.succeeded > 0) {
-                                                        "$audioFileSavedStr (${summary.succeeded}/${songs.size})"
-                                                    } else {
-                                                        audioFileFailedStr
-                                                    },
-                                                    Toast.LENGTH_LONG,
-                                                ).show()
+                                            if (downloadAllPlaylists) {
+                                                // Descarga en lote: esta lista primero y luego
+                                                // todas las demás listas guardadas, una tras otra.
+                                                PlaylistBatchDownloader.start(context, database, playlist.id)
+                                            } else {
+                                                Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
+                                                coroutineScope.launch {
+                                                    val summary =
+                                                        audioFileExporter.exportSongs(songs.map { it.toExportTrack() })
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (summary.succeeded > 0) {
+                                                            "$audioFileSavedStr (${summary.succeeded}/${songs.size})"
+                                                        } else {
+                                                            audioFileFailedStr
+                                                        },
+                                                        Toast.LENGTH_LONG,
+                                                    ).show()
+                                                }
                                             }
                                         }
                                     },

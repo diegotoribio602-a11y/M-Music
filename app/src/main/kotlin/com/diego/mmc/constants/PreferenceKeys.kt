@@ -768,6 +768,12 @@ val AppLockKey = booleanPreferencesKey("app_lock_enabled")
 // teléfono). Apagado por defecto.
 val RequireFingerprintForDownloadKey = booleanPreferencesKey("require_fingerprint_for_download")
 
+// Descarga en lote de listas (pedido de Diego 2026-11-30): si está activo,
+// al darle a descargar en UNA lista se descargan automáticamente TODAS
+// las demás listas guardadas, una tras otra, sin ir una por una.
+// Activado por defecto, como lo pidió Diego.
+val DownloadAllPlaylistsKey = booleanPreferencesKey("download_all_playlists")
+
 // #143 Modo de baja visión: alto contraste (fondo negro) y letra mínima
 // del 130% en toda la aplicación.
 val LowVisionModeKey = booleanPreferencesKey("low_vision_mode")
