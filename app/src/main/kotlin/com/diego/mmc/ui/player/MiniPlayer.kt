@@ -74,6 +74,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -574,6 +576,15 @@ private fun NewMiniPlayerPlayButton(
                         } else {
                             playerConnection.togglePlayPause()
                         }
+                    }
+                    .semantics {
+                        contentDescription =
+                            when {
+                                isListenTogetherGuest -> if (isMuted) stringResource(R.string.unmute) else stringResource(R.string.mute)
+                                playbackState == Player.STATE_ENDED -> stringResource(R.string.play)
+                                effectiveIsPlaying -> stringResource(R.string.pause)
+                                else -> stringResource(R.string.play)
+                            }
                     },
         ) {
             mediaMetadata?.let { metadata ->
@@ -861,7 +872,7 @@ private fun LegacyMiniPlayer(
                 enabled = canSkipNext && !isListenTogetherGuest,
                 onClick = if (isListenTogetherGuest) ({}) else ({ playerConnection.seekToNext() }),
             ) {
-                Icon(painter = painterResource(R.drawable.skip_next), contentDescription = null)
+                Icon(painter = painterResource(R.drawable.skip_next), contentDescription = stringResource(R.string.next))
             }
         }
 
@@ -930,7 +941,13 @@ private fun LegacyPlayPauseButton(
                         else -> R.drawable.play
                     },
                 ),
-            contentDescription = null,
+            contentDescription =
+                when {
+                    isListenTogetherGuest -> if (isMuted) stringResource(R.string.unmute) else stringResource(R.string.mute)
+                    playbackState == Player.STATE_ENDED -> stringResource(R.string.play)
+                    effectiveIsPlaying -> stringResource(R.string.pause)
+                    else -> stringResource(R.string.play)
+                },
         )
     }
 }
@@ -1076,7 +1093,7 @@ private fun SubscribeButton(
     ) {
         Icon(
             painter = painterResource(if (isSubscribed) R.drawable.subscribed else R.drawable.subscribe),
-            contentDescription = null,
+            contentDescription = if (isSubscribed) stringResource(R.string.subscribed) else stringResource(R.string.subscribe),
             tint = if (isSubscribed) primaryColor else onSurfaceColor.copy(alpha = 0.7f),
             modifier = Modifier.size(20.dp),
         )
@@ -1114,7 +1131,7 @@ private fun FavoriteButton(
     ) {
         Icon(
             painter = painterResource(if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
-            contentDescription = null,
+            contentDescription = stringResource(R.string.like),
             tint = if (isLiked) errorColor else onSurfaceColor.copy(alpha = 0.7f),
             modifier = Modifier.size(20.dp),
         )

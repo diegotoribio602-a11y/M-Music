@@ -75,5 +75,5 @@ jobs:
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: M-Music-1.2
+          name: M-Music-1.3
           path: app/build/outputs/apk/foss/release/*.apk
