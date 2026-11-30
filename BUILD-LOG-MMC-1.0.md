@@ -1,8 +1,13 @@
 # BUILD LOG — M Music 1.0 (fork of Metrolist v13.7.0)
 
-## Status: ✅ v1.5 APK BUILT & VERIFIED — 2026-11-30 ~17:06 UTC (run 16, 46467839625)
+## Status: ✅ v1.6 APK BUILT & VERIFIED — 2026-11-30 ~17:38 UTC (run 17, 46474230951)
 
-- v1.5 APK: `~/workspace/musica-mmc/apk-1.5/app-foss-release.apk`, 27,191,879 bytes
+- v1.6 APK: `~/workspace/musica-mmc/apk-1.6/app-foss-release.apk`, 27,191,879 bytes
+  - MD5 `a7140eb7bb2221338b2c701a20dab474`, SHA-256 `9cb2f66787c7bcd261c0c03d8f99947d58c83e2daa9608ace72a4e6e4a984bd6`
+  - package `com.diego.mmc`, versionCode `7`, versionName `1.6+db2a2bd` (base 1.6 + build-commit suffix, upstream convention; commit db2a2bd), label "M Music", compileSdk 37, targetSdk 36
+  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.5)
+  - apksigner verify: exit 0; "Descargar" string confirmed in APK (12 occurrences via aapt2)
+- v1.5 APK (previous): `~/workspace/musica-mmc/apk-1.5/app-foss-release.apk`, 27,191,879 bytes
   - MD5 `bb42793c7855a50742ac8300092b86b2`, SHA-256 `274b95c592ba7714ff15c6088a856dfc6c6acc688dca55d7ec7aca70b61baa15`
   - package `com.diego.mmc`, versionCode `6`, versionName `1.5+b810306` (base 1.5 + build-commit suffix, upstream convention; commit b810306), label "M Music", compileSdk 37, targetSdk 36
   - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.4)
@@ -67,6 +72,31 @@
 1. **Phone-side diagnosis first (required before any code fix):** capture what `YouTube.library("FEmusic_liked_playlists")` actually returns on Diego's phone — HTTP status (401/403 vs 200-empty) and whether the response contains playlist renderers. Also check: (a) does search work in M Music 1.0? (search = anonymous browse; if it works, browse itself is fine and the failure is auth-specific); (b) is the stored cookie complete (contains SAPISID and `__Secure-3PAPISID`)? These three checks pin the cause.
 2. **Fix candidates:** (a) Upgrade innertubex v0.5.2 → v0.13.2 (latest stable) — the proper fix, brings 3 months of session/auth hardening and a current WEB_REMIX client; effort HIGH (v0.13.x restructured the extraction layer — KMP, new `executeRequest`/`postBounded` internals — the `innertube` wrapper may need API fixes + full regression build). (b) Try a different client for library calls (e.g. ANDROID or TVHTML5_SIMPLY instead of WEB_REMIX) in `YouTube.library()`/`libraryContinuation()` — small change, quick to test on the phone. (c) Wire a PO-token provider into browse (innertubex `browse` accepts a `PoTokenBinding`; the app would need a visitor-bound token for browse) — significant work, and unproven that browse needs it. (d) Regardless of root cause: surface sync failures to the user (visible message instead of silent Timber) and do not stamp `LastFullSyncKey` when a sync fails (today `tryAutoSync` stamps the time when enqueueing, so a failed sync still blocks retry for 30 min).
 3. **NOT done in v1.1:** no speculative sync change was bundled — the v1.1 APK (updater fix) is already built and verified; an unproven sync change could break a good build. The sync fix belongs to v1.2 once the phone diagnosis pins the cause.
+
+## v1.6 — Download button in the full player + player opens automatically when music starts (commit db2a2bd; run 17 ✅ ~7m)
+
+**Diego's verdict on v1.5 (2026-11-30 11:24 CST, voice note): "ya me funciona la aplicación con la búsqueda ya no me da problemas" — SEARCH WORKS NOW.** The v1.5 navigation fix (Buscar onClick was a no-op for screen readers) resolved it. Navigation and search untouched in v1.6.
+
+**Diego's new requests (same voice note):** (1) "que me permita descargar contenido" — let him download songs. (2) "en cuanto la música se empieza a reproducir que por automático me permita ver el reproductor de música en ese momento para que yo pueda enfocarme en lo que se muestra en el reproductor" — when music starts, the full player must open automatically so he can focus on it: song title, Me gusta, Compartir, Descargar, shuffle, repeat, previous, next, pause/play.
+
+**Downloads — what was found in code (no guessing):**
+- The download machinery was ALREADY fully wired: `ExoDownloadService` (declared in the manifest) + `DownloadUtil` + `DownloadManager`, and the download menu items exist in `SongMenu.kt` (lines ~901–957) and `PlayerMenu.kt` (lines ~525–582) with the three states Descargar / Descargando / Eliminar descarga. But the FULL PLAYER had NO download button: `Player.kt` collected the `download` state (line 585) and never used it — a dead variable. The only way to download the playing song was opening the "Más opciones" menu. Diego explicitly listed "Descargar" among the player controls he wants to see, so the button belongs in the player itself.
+- The download path resolves stream URLs through `InnerTubeXPlayer.playerResponseForPlayback()` (`DownloadUtil.dataSourceFactory`, a `ResolvingDataSource.Factory`, used by the DownloadManager) — the SAME on-device PO-token pipeline (WebView BotGuard `PoTokenGenerator`) that playback uses. This is NOT Mili Music's situation: Mili Music's downloads failed because its (server-side/stale) PO token was rejected by YouTube; here the token is generated on-device by the same code that already plays music for Diego. That does not prove a given download completes — only the phone can prove that — but there is no separate download-only token problem to fix in code.
+- The existing Spanish strings were already there (`action_download` "Descargar", `downloading` "Descargando", `remove_download` "Eliminar descarga") and the v1.4 label audit had already covered the menu items; only the player button was missing.
+
+**Changes — download button (commit db2a2bd, `ui/player/Player.kt`):**
+- New design (default, `useNewPlayerDesign = true`): a third `FilledIconButton` (42 dp) in the title row next to Compartir and Me gusta. Old design: a matching 40 dp `Box` button next to Compartir. Both show the same three states, mirroring `PlayerMenu.kt`: not downloaded → download icon, "Descargar", tap = `downloadUtil.download(mediaMetadata)`; queued/downloading → `CircularProgressIndicator` with screen-reader label "Descargando" (label read in composable scope into a `val` — the v1.3 lesson: `stringResource()` cannot be called inside a `Modifier.semantics {}` lambda), tap = cancel (sendRemoveDownload); completed → offline icon, "Eliminar descarga", tap = remove download.
+- `val downloadUtil = LocalDownloadUtil.current` added next to the now-used `download` state. Imports added: `Download`, `DownloadService`, `ExoDownloadService`, `CircularProgressIndicator`, `semantics`/`contentDescription`.
+- Song menus unchanged — the download item was already there and labelled.
+
+**Changes — player opens automatically (commit db2a2bd, `MainActivity.kt`, the `Player.Listener` in the `DisposableEffect`):**
+- `onMediaItemTransition` with reason `PLAYLIST_CHANGED` (user picked new music — a new queue) now calls `playerBottomSheetState.expandSoft()` instead of only un-dismissing the sheet to the mini player. This is the main case Diego described: tap a song → the full player opens with all its controls in focus.
+- New `onIsPlayingChanged`: if music starts while the sheet is DISMISSED (no player visible at all, e.g. resumed from the notification), it also expands. Deliberate limit: when the sheet is only COLLAPSED (mini player visible), an automatic track change does NOT re-expand it — otherwise the player would pop open on every song while Diego is browsing the library. If Diego finds the auto-open too aggressive (or wants it on every track change too), that is a one-line change in this same listener.
+
+**Untouched:** navigation, search, updater, sync, v1.4/v1.5 labels. Version bump: versionCode `6` → `7`, versionName `1.5` → `1.6`; workflow artifact renamed `M-Music-1.5` → `M-Music-1.6`.
+- Run 17 (46474230951, push of db2a2bd) ✅ GREEN in ~7m (17:31:15Z → 17:38:08Z). APK downloaded to `apk-1.6/` and verified (see Status). No GitHub release created for M-Music (per instruction); the parent verifies and delivers.
+
+**Still UNVERIFIED (needs Diego's phone):** that tapping a song opens the full player automatically (and that it does NOT pop open again on automatic track changes while he browses); that the "Descargar" button appears in the player next to Compartir/Me gusta and announces "Descargar"; that tapping it actually downloads the song (progress → "Descargando" → "Eliminar descarga") and the song then plays offline; that v1.6 over v1.5 keeps settings (cert verified, not phone-installed). If a download fails on the phone, the data needed is: which song, whether it shows "Descargando" and then stops/errors, and whether playback of that same song works (playback and downloads share the stream-URL path, so a playback failure would point at YouTube, not at the download button).
 
 ## v1.5 — Bottom-nav never navigated for screen readers + search controls out of the TopAppBar (commit b810306; run 16 ✅ ~9m)
 
