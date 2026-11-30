@@ -45,6 +45,9 @@ import com.diego.mmc.constants.AssistantTtsPitchKey
 import com.diego.mmc.constants.AssistantTtsRateKey
 import com.diego.mmc.constants.AudioExportFormat
 import com.diego.mmc.constants.AudioExportFormatKey
+import com.diego.mmc.constants.OfflineListeningKey
+import com.diego.mmc.constants.RequireFingerprintForDownloadKey
+import com.diego.mmc.utils.BackgroundWorkScheduler
 import com.diego.mmc.constants.AudioNormalizationKey
 import com.diego.mmc.constants.AudioOffload
 import com.diego.mmc.constants.AudioTrackPlaybackParamsKey
@@ -255,6 +258,17 @@ fun PlayerSettings(
     val (audioExportFormat, onAudioExportFormatChange) = rememberEnumPreference(
         AudioExportFormatKey,
         defaultValue = AudioExportFormat.AUTO
+    )
+    // M Music v1.9 (#64): pedir la huella para descargar audio como archivo.
+    val (requireFingerprintForDownload, onRequireFingerprintForDownloadChange) =
+        rememberPreference(
+            RequireFingerprintForDownloadKey,
+            defaultValue = false
+        )
+    // M Music v1.9 (#53): escuchar sin conexión programado.
+    val (offlineListening, onOfflineListeningChange) = rememberPreference(
+        OfflineListeningKey,
+        defaultValue = false
     )
     val context = LocalContext.current
     val voiceAnnouncer = remember { VoiceAnnouncer(context) }
@@ -1015,6 +1029,60 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { showAudioExportFormatDialog = true }
+                ),
+                // M Music v1.9 (#64): pedir la huella para descargar audio.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.security),
+                    title = { Text(stringResource(R.string.fingerprint_for_download)) },
+                    description = { Text(stringResource(R.string.fingerprint_for_download_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = requireFingerprintForDownload,
+                            onCheckedChange = onRequireFingerprintForDownloadChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (requireFingerprintForDownload) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onRequireFingerprintForDownloadChange(!requireFingerprintForDownload) }
+                ),
+                // M Music v1.9 (#53): escuchar sin conexión programado.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.download),
+                    title = { Text(stringResource(R.string.offline_listening)) },
+                    description = { Text(stringResource(R.string.offline_listening_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = offlineListening,
+                            onCheckedChange = { checked ->
+                                onOfflineListeningChange(checked)
+                                BackgroundWorkScheduler.setOfflineListeningEnabled(
+                                    context,
+                                    checked,
+                                )
+                            },
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (offlineListening) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = {
+                        val checked = !offlineListening
+                        onOfflineListeningChange(checked)
+                        BackgroundWorkScheduler.setOfflineListeningEnabled(context, checked)
+                    }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.similar),

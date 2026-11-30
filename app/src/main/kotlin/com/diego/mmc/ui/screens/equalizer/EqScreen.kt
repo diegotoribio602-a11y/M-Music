@@ -2,6 +2,7 @@ package com.diego.mmc.ui.screens.equalizer
 
 import android.annotation.SuppressLint
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -110,6 +111,55 @@ fun EqScreen(
         }
     }
 
+    // M Music v1.9 (#82): exportar perfiles de ecualizador a un JSON.
+    val exportProfilesLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            if (uri != null) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        output.write(viewModel.exportProfilesJson().toByteArray(Charsets.UTF_8))
+                    }
+                    Toast.makeText(context, context.getString(R.string.eq_profiles_exported), Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    showError = context.getString(R.string.error_file_open, e.message)
+                }
+            }
+        }
+
+    // M Music v1.9 (#82): importar perfiles desde un JSON exportado antes.
+    val importProfilesLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.GetContent(),
+        ) { uri ->
+            if (uri != null) {
+                try {
+                    val jsonText =
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    if (jsonText.isNullOrBlank()) {
+                        showError = context.getString(R.string.error_file_read)
+                    } else {
+                        viewModel.importProfilesJson(
+                            jsonText,
+                            onSuccess = { count ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.eq_profiles_imported, count),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            },
+                            onError = { error ->
+                                showError = context.getString(R.string.import_error_title) + ": " + error.message
+                            },
+                        )
+                    }
+                } catch (e: Exception) {
+                    showError = context.getString(R.string.error_file_open, e.message)
+                }
+            }
+        }
+
     val activeProfile = state.profiles.find { it.id == state.activeProfileId }
 
     EqScreenContent(
@@ -128,6 +178,14 @@ fun EqScreen(
         onImportClicked = {
             showAddMenu = false
             filePickerLauncher.launch("text/plain")
+        },
+        onExportProfilesClicked = {
+            showAddMenu = false
+            exportProfilesLauncher.launch("ecualizador-perfiles.json")
+        },
+        onImportProfilesClicked = {
+            showAddMenu = false
+            importProfilesLauncher.launch("application/json")
         },
         onDeleteProfile = { viewModel.deleteProfile(it) }
     )
@@ -182,6 +240,8 @@ private fun EqScreenContent(
     onAddMenuDismissed: () -> Unit,
     onWizardClicked: () -> Unit,
     onImportClicked: () -> Unit,
+    onExportProfilesClicked: () -> Unit,
+    onImportProfilesClicked: () -> Unit,
     onDeleteProfile: (String) -> Unit
 ) {
     Scaffold(
@@ -227,6 +287,27 @@ private fun EqScreenContent(
                                     )
                                 },
                                 onClick = onImportClicked
+                            )
+                            // M Music v1.9 (#82): exportar e importar perfiles guardados.
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.eq_export_profiles)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.download),
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = onExportProfilesClicked
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.eq_import_profiles)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.upload),
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = onImportProfilesClicked
                             )
                         }
                     }

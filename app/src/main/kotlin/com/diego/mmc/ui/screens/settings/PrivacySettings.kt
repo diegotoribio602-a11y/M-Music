@@ -35,6 +35,7 @@ import androidx.navigation.NavController
 import com.diego.mmc.LocalDatabase
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
+import com.diego.mmc.constants.AppLockKey
 import com.diego.mmc.constants.DisableScreenshotKey
 import com.diego.mmc.constants.PauseListenHistoryKey
 import com.diego.mmc.constants.PrivateSessionKey
@@ -44,6 +45,7 @@ import com.diego.mmc.ui.component.IconButton
 import com.diego.mmc.ui.component.Material3SettingsGroup
 import com.diego.mmc.ui.component.Material3SettingsItem
 import com.diego.mmc.ui.utils.backToMain
+import com.diego.mmc.utils.rememberBiometricAuth
 import com.diego.mmc.utils.rememberPreference
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,6 +71,35 @@ fun PrivacySettings(
         key = DisableScreenshotKey,
         defaultValue = false
     )
+    // M Music v1.9 (#147): bloquear la aplicación con huella.
+    val biometricAuth = rememberBiometricAuth()
+    val (appLock, onAppLockChange) = rememberPreference(
+        key = AppLockKey,
+        defaultValue = false
+    )
+    var showNoBiometricDialog by remember {
+        mutableStateOf(false)
+    }
+
+    if (showNoBiometricDialog) {
+        DefaultDialog(
+            onDismiss = { showNoBiometricDialog = false },
+            content = {
+                Text(
+                    text = stringResource(R.string.app_lock_no_biometric),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                )
+            },
+            buttons = {
+                TextButton(
+                    onClick = { showNoBiometricDialog = false },
+                ) {
+                    Text(text = stringResource(android.R.string.ok))
+                }
+            },
+        )
+    }
 
     var showClearListenHistoryDialog by remember {
         mutableStateOf(false)
@@ -240,6 +271,52 @@ fun PrivacySettings(
                     icon = painterResource(R.drawable.clear_all),
                     title = { Text(stringResource(R.string.clear_search_history)) },
                     onClick = { showClearSearchHistoryDialog = true }
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(27.dp))
+
+        // M Music v1.9 (#147): bloquear la aplicación con huella.
+        Material3SettingsGroup(
+            title = stringResource(R.string.security),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.lock),
+                    title = { Text(stringResource(R.string.app_lock)) },
+                    description = { Text(stringResource(R.string.app_lock_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = appLock,
+                            onCheckedChange = { checked ->
+                                if (!checked) {
+                                    onAppLockChange(false)
+                                } else if (biometricAuth.canAuthenticate()) {
+                                    onAppLockChange(true)
+                                } else {
+                                    showNoBiometricDialog = true
+                                }
+                            },
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (appLock) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(androidx.compose.material3.SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = {
+                        if (appLock) {
+                            onAppLockChange(false)
+                        } else if (biometricAuth.canAuthenticate()) {
+                            onAppLockChange(true)
+                        } else {
+                            showNoBiometricDialog = true
+                        }
+                    }
                 )
             )
         )

@@ -72,6 +72,9 @@ import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
 import com.diego.mmc.constants.ListItemHeight
 import com.diego.mmc.constants.ListThumbnailSize
+import com.diego.mmc.constants.RequireFingerprintForDownloadKey
+import com.diego.mmc.utils.rememberBiometricAuth
+import com.diego.mmc.utils.rememberPreference
 import com.diego.mmc.db.entities.Album
 import com.diego.mmc.db.entities.Song
 import com.diego.mmc.db.entities.SpeedDialItem
@@ -122,6 +125,15 @@ fun AlbumMenu(
     val downloadingAudioFileStr = stringResource(R.string.downloading_audio_file)
     val audioFileSavedStr = stringResource(R.string.audio_file_saved)
     val audioFileFailedStr = stringResource(R.string.audio_file_failed)
+    // M Music v1.9 (#64): pedir la huella para descargar audio como archivos.
+    val biometricAuth = rememberBiometricAuth()
+    val requireFingerprintForDownload by rememberPreference(
+        RequireFingerprintForDownloadKey,
+        defaultValue = false,
+    )
+    val fingerprintTitleStr = stringResource(R.string.fingerprint_title)
+    val fingerprintSubtitleStr = stringResource(R.string.fingerprint_download_subtitle)
+    val fingerprintCancelledStr = stringResource(R.string.fingerprint_cancelled)
 
     LaunchedEffect(Unit) {
         database.albumSongs(album.id).collect {
@@ -559,19 +571,29 @@ fun AlbumMenu(
                                 },
                                 onClick = {
                                     onDismiss()
-                                    Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
-                                    coroutineScope.launch {
-                                        val summary =
-                                            audioFileExporter.exportSongs(songs.map { it.toExportTrack() })
-                                        Toast.makeText(
-                                            context,
-                                            if (summary.succeeded > 0) {
-                                                "$audioFileSavedStr (${summary.succeeded}/${songs.size})"
-                                            } else {
-                                                audioFileFailedStr
-                                            },
-                                            Toast.LENGTH_LONG,
-                                        ).show()
+                                    // M Music v1.9 (#64): pedir la huella antes de descargar.
+                                    biometricAuth.runWithAuth(
+                                        fingerprintTitleStr,
+                                        fingerprintSubtitleStr,
+                                        requireFingerprintForDownload,
+                                        {
+                                            Toast.makeText(context, fingerprintCancelledStr, Toast.LENGTH_SHORT).show()
+                                        },
+                                    ) {
+                                        Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
+                                        coroutineScope.launch {
+                                            val summary =
+                                                audioFileExporter.exportSongs(songs.map { it.toExportTrack() })
+                                            Toast.makeText(
+                                                context,
+                                                if (summary.succeeded > 0) {
+                                                    "$audioFileSavedStr (${summary.succeeded}/${songs.size})"
+                                                } else {
+                                                    audioFileFailedStr
+                                                },
+                                                Toast.LENGTH_LONG,
+                                            ).show()
+                                        }
                                     }
                                 },
                             )

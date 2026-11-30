@@ -755,3 +755,31 @@ val AnnounceSongKey = booleanPreferencesKey("announce_song")
 val AssistantTtsEngineKey = stringPreferencesKey("assistant_tts_engine")
 val AssistantTtsRateKey = floatPreferencesKey("assistant_tts_rate")
 val AssistantTtsPitchKey = floatPreferencesKey("assistant_tts_pitch")
+
+// ===== M Music v1.9: funciones de Mili Music reimplementadas =====
+
+// #147 Bloquear la aplicación con huella (o PIN del teléfono como
+// alternativa): al abrir M Music pide huella o PIN antes de mostrar nada.
+// Apagado por defecto: Diego lo activa si lo quiere.
+val AppLockKey = booleanPreferencesKey("app_lock_enabled")
+
+// #64 Pedir la huella para descargar audio como archivo: si está activo,
+// cada descarga de audio como archivo pide antes la huella (o el PIN del
+// teléfono). Apagado por defecto.
+val RequireFingerprintForDownloadKey = booleanPreferencesKey("require_fingerprint_for_download")
+
+// #143 Modo de baja visión: alto contraste (fondo negro) y letra mínima
+// del 130% en toda la aplicación.
+val LowVisionModeKey = booleanPreferencesKey("low_vision_mode")
+
+// #144 Modo para daltonismo: el color del tema pasa a un azul seguro para
+// daltonismo (paleta Okabe-Ito), sin depender del rojo y el verde.
+val ColorBlindModeKey = booleanPreferencesKey("color_blind_mode")
+
+// #73 Respaldo automático: una copia de seguridad diaria en el propio
+// teléfono (carpeta de copias automáticas), se guardan las 5 últimas.
+val AutoBackupKey = booleanPreferencesKey("auto_backup_enabled")
+
+// #53 Escuchar sin conexión programado: cada día descarga las 20 canciones
+// más escuchadas que aún no están descargadas (solo con wifi).
+val OfflineListeningKey = booleanPreferencesKey("offline_listening_enabled")

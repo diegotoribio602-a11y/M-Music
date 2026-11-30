@@ -83,6 +83,7 @@ import com.diego.mmc.LocalListenTogetherManager
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
 import com.diego.mmc.constants.ListItemHeight
+import com.diego.mmc.constants.RequireFingerprintForDownloadKey
 import com.diego.mmc.constants.VarispeedKey
 import com.diego.mmc.listentogether.ConnectionState
 import com.diego.mmc.listentogether.ListenTogetherEvent
@@ -99,6 +100,7 @@ import com.diego.mmc.ui.component.Material3MenuItemData
 import com.diego.mmc.ui.component.NewAction
 import com.diego.mmc.ui.component.NewActionGrid
 import com.diego.mmc.ui.component.VolumeSlider
+import com.diego.mmc.utils.rememberBiometricAuth
 import com.diego.mmc.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -145,6 +147,15 @@ fun PlayerMenu(
     val downloadingAudioFileStr = stringResource(R.string.downloading_audio_file)
     val audioFileSavedStr = stringResource(R.string.audio_file_saved)
     val audioFileFailedStr = stringResource(R.string.audio_file_failed)
+    // M Music v1.9 (#64): pedir la huella para descargar audio como archivo.
+    val biometricAuth = rememberBiometricAuth()
+    val requireFingerprintForDownload by rememberPreference(
+        RequireFingerprintForDownloadKey,
+        defaultValue = false,
+    )
+    val fingerprintTitleStr = stringResource(R.string.fingerprint_title)
+    val fingerprintSubtitleStr = stringResource(R.string.fingerprint_download_subtitle)
+    val fingerprintCancelledStr = stringResource(R.string.fingerprint_cancelled)
 
     val download by downloadUtil
         .getDownload(mediaMetadata.id)
@@ -605,20 +616,30 @@ fun PlayerMenu(
                             },
                             onClick = {
                                 onDismiss()
-                                Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
-                                coroutineScope.launch {
-                                    val result = audioFileExporter.exportSong(mediaMetadata.toExportTrack())
-                                    Toast.makeText(
-                                        context,
-                                        when (result) {
-                                            is AudioFileExporter.ExportResult.Success ->
-                                                "$audioFileSavedStr (${result.fileName})"
+                                // M Music v1.9 (#64): pedir la huella antes de descargar.
+                                biometricAuth.runWithAuth(
+                                    fingerprintTitleStr,
+                                    fingerprintSubtitleStr,
+                                    requireFingerprintForDownload,
+                                    {
+                                        Toast.makeText(context, fingerprintCancelledStr, Toast.LENGTH_SHORT).show()
+                                    },
+                                ) {
+                                    Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
+                                    coroutineScope.launch {
+                                        val result = audioFileExporter.exportSong(mediaMetadata.toExportTrack())
+                                        Toast.makeText(
+                                            context,
+                                            when (result) {
+                                                is AudioFileExporter.ExportResult.Success ->
+                                                    "$audioFileSavedStr (${result.fileName})"
 
-                                            is AudioFileExporter.ExportResult.Failure ->
-                                                audioFileFailedStr
-                                        },
-                                        Toast.LENGTH_LONG,
-                                    ).show()
+                                                is AudioFileExporter.ExportResult.Failure ->
+                                                    audioFileFailedStr
+                                            },
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
                                 }
                             },
                         ),

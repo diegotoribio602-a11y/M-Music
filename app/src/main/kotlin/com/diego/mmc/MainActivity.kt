@@ -141,7 +141,9 @@ import com.diego.mmc.constants.DefaultOpenTabKey
 import com.diego.mmc.constants.DismissedKmpUpdateKey
 import com.diego.mmc.constants.DismissedStandaloneUpdateKey
 import com.diego.mmc.constants.DensityScaleKey
+import com.diego.mmc.constants.ColorBlindModeKey
 import com.diego.mmc.constants.FontScaleKey
+import com.diego.mmc.constants.LowVisionModeKey
 import com.diego.mmc.constants.DisableScreenshotKey
 import com.diego.mmc.constants.DynamicThemeKey
 import com.diego.mmc.constants.EnableHighRefreshRateKey
@@ -192,6 +194,7 @@ import com.diego.mmc.ui.menu.YouTubeSongMenu
 import com.diego.mmc.ui.player.BottomSheetPlayer
 import com.diego.mmc.ui.screens.Screens
 import com.diego.mmc.ui.screens.navigationBuilder
+import com.diego.mmc.ui.screens.settings.AppLockGate
 import com.diego.mmc.ui.screens.settings.ChangelogScreen
 import com.diego.mmc.ui.screens.settings.DarkMode
 import com.diego.mmc.ui.screens.settings.NavigationTab
@@ -473,14 +476,19 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
-            MetrolistApp(
-                latestVersionName = latestVersionName,
-                onLatestVersionNameChange = { latestVersionName = it },
-                playerConnection = playerConnectionSnapshot,
-                database = database,
-                downloadUtil = downloadUtil,
-                syncUtils = syncUtils,
-            )
+            // M Music v1.9 (#147): bloqueo con huella. La puerta muestra la
+            // pantalla de bloqueo en lugar de todo el contenido cuando el
+            // bloqueo está activado y la aplicación no está desbloqueada.
+            AppLockGate {
+                MetrolistApp(
+                    latestVersionName = latestVersionName,
+                    onLatestVersionNameChange = { latestVersionName = it },
+                    playerConnection = playerConnectionSnapshot,
+                    database = database,
+                    downloadUtil = downloadUtil,
+                    syncUtils = syncUtils,
+                )
+            }
         }
     }
 
@@ -611,14 +619,28 @@ class MainActivity : FragmentActivity() {
         val userDensityScale by rememberPreference(DensityScaleKey, defaultValue = 1f)
         // M Music v1.8 (#142): letras grandes.
         val userFontScale by rememberPreference(FontScaleKey, defaultValue = 1f)
+        // M Music v1.9 (#143): modo de baja visión: fondo negro y letra
+        // mínima del 130%. No toca los ajustes del usuario: solo se deriva
+        // de ellos mientras el modo está activo.
+        val lowVisionMode by rememberPreference(LowVisionModeKey, defaultValue = false)
+        val effectiveFontScale =
+            remember(lowVisionMode, userFontScale) {
+                if (lowVisionMode) maxOf(userFontScale, 1.3f) else userFontScale
+            }
         val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
         val pureBlack =
-            remember(pureBlackEnabled, useDarkTheme) {
-                pureBlackEnabled && useDarkTheme
+            remember(pureBlackEnabled, lowVisionMode, useDarkTheme) {
+                (pureBlackEnabled || lowVisionMode) && useDarkTheme
             }
 
         val (selectedThemeColorInt) = rememberPreference(SelectedThemeColorKey, defaultValue = DefaultThemeColor.toArgb())
-        val selectedThemeColor = Color(selectedThemeColorInt)
+        // M Music v1.9 (#144): modo para daltonismo: el color del tema pasa
+        // a un azul seguro para daltonismo (paleta Okabe-Ito), sin depender
+        // del rojo y el verde. Tampoco se deja que el color dinámico de la
+        // carátula lo cambie mientras el modo está activo.
+        val colorBlindMode by rememberPreference(ColorBlindModeKey, defaultValue = false)
+        val selectedThemeColor =
+            if (colorBlindMode) Color(0xFF0072B2) else Color(selectedThemeColorInt)
 
         val showChangelog = rememberSaveable { mutableStateOf(false) }
 
@@ -634,9 +656,9 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        LaunchedEffect(playerConnection, enableDynamicTheme, selectedThemeColor) {
+        LaunchedEffect(playerConnection, enableDynamicTheme, selectedThemeColor, colorBlindMode) {
             val playerConnection = playerConnection
-            if (!enableDynamicTheme || playerConnection == null) {
+            if (!enableDynamicTheme || colorBlindMode || playerConnection == null) {
                 themeColor = selectedThemeColor
                 return@LaunchedEffect
             }
@@ -703,10 +725,10 @@ class MainActivity : FragmentActivity() {
                         1.0f
                     }
                 }
-            val scaledDensity: Density = remember(currentDensity, landscapeDensityScale, userDensityScale, userFontScale) {
+            val scaledDensity: Density = remember(currentDensity, landscapeDensityScale, userDensityScale, effectiveFontScale) {
                 Density(
                     density = currentDensity.density * landscapeDensityScale * userDensityScale,
-                    fontScale = currentDensity.fontScale * userFontScale,
+                    fontScale = currentDensity.fontScale * effectiveFontScale,
                 )
             }
 

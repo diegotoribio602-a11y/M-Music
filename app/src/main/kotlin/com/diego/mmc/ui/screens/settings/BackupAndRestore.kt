@@ -27,6 +27,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,11 +54,14 @@ import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
+import com.diego.mmc.constants.AutoBackupKey
 import com.diego.mmc.db.entities.Song
 import com.diego.mmc.ui.component.DefaultDialog
 import com.diego.mmc.ui.component.IconButton
 import com.diego.mmc.ui.component.Material3SettingsGroup
 import com.diego.mmc.ui.component.Material3SettingsItem
+import com.diego.mmc.utils.BackgroundWorkScheduler
+import com.diego.mmc.utils.rememberPreference
 import com.diego.mmc.ui.menu.AddToPlaylistDialogOnline
 import com.diego.mmc.ui.menu.CsvColumnMappingDialog
 import com.diego.mmc.ui.menu.CsvImportProgressDialog
@@ -109,6 +114,9 @@ fun BackupAndRestore(
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+
+    // M Music v1.9 (#73): respaldo automático diario.
+    val (autoBackup, onAutoBackupChange) = rememberPreference(AutoBackupKey, defaultValue = false)
 
     val backupLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -195,6 +203,35 @@ fun BackupAndRestore(
                         icon = painterResource(R.drawable.restore),
                         onClick = {
                             restoreLauncher.launch(arrayOf("application/octet-stream"))
+                        },
+                    ),
+                    // M Music v1.9 (#73): respaldo automático diario.
+                    Material3SettingsItem(
+                        title = { Text(stringResource(R.string.auto_backup)) },
+                        description = { Text(stringResource(R.string.auto_backup_desc)) },
+                        icon = painterResource(R.drawable.backup),
+                        trailingContent = {
+                            Switch(
+                                checked = autoBackup,
+                                onCheckedChange = { checked ->
+                                    onAutoBackupChange(checked)
+                                    BackgroundWorkScheduler.setAutoBackupEnabled(context, checked)
+                                },
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (autoBackup) R.drawable.check else R.drawable.close,
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize),
+                                    )
+                                },
+                            )
+                        },
+                        onClick = {
+                            val checked = !autoBackup
+                            onAutoBackupChange(checked)
+                            BackgroundWorkScheduler.setAutoBackupEnabled(context, checked)
                         },
                     ),
                     Material3SettingsItem(

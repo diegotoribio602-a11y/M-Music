@@ -40,7 +40,10 @@ import com.diego.mmc.constants.SongSortType
 import com.diego.mmc.constants.SongSortTypeKey
 import com.diego.mmc.constants.TopSize
 import com.diego.mmc.db.MusicDatabase
+import com.diego.mmc.db.entities.Playlist
+import com.diego.mmc.db.entities.PlaylistEntity
 import com.diego.mmc.db.entities.PlaylistFolderEntity
+import com.diego.mmc.db.entities.Song
 import com.diego.mmc.extensions.filterExplicit
 import com.diego.mmc.extensions.filterExplicitAlbums
 import com.diego.mmc.extensions.filterVideoSongs
@@ -64,10 +67,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.LocalDateTime
 import javax.inject.Inject
@@ -307,6 +312,50 @@ constructor(
             database.query {
                 insert(PlaylistFolderEntity(name = trimmed))
             }
+        }
+    }
+
+    /**
+     * M Music v1.9 (#24): lista inteligente escrita con palabras
+     * normales, por ejemplo "mis 20 favoritas de Ozuna" o "las que más
+     * escucho". Crea una lista local (sin sincronizar con YouTube) con
+     * las canciones que coinciden. [onResult] recibe el id de la lista
+     * creada, o null si ninguna canción coincidió con la descripción.
+     */
+    fun createSmartPlaylist(description: String, onResult: (String?) -> Unit) {
+        val trimmed = description.trim()
+        if (trimmed.isEmpty()) {
+            onResult(null)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val rule = parseSmartPlaylistDescription(trimmed)
+            val allSongs = database.songs(SongSortType.CREATE_DATE, false).first()
+            val matched =
+                allSongs.filter { rule.matches(it) }.let { songs ->
+                    when {
+                        rule.mostPlayed -> songs.sortedByDescending { it.song.totalPlayTime }
+                        rule.recent -> songs.sortedByDescending { it.song.inLibrary }
+                        else -> songs
+                    }
+                }.take(rule.count)
+            if (matched.isEmpty()) {
+                withContext(Dispatchers.Main) { onResult(null) }
+                return@launch
+            }
+            val name = trimmed.replaceFirstChar { it.uppercaseChar() }.take(60)
+            val entity =
+                PlaylistEntity(
+                    name = name,
+                    bookmarkedAt = LocalDateTime.now(),
+                    isEditable = true,
+                )
+            database.insert(entity)
+            database.addSongsToPlaylist(
+                Playlist(playlist = entity, songCount = 0, songThumbnails = emptyList()),
+                matched.map { it.song.id to null },
+            )
+            withContext(Dispatchers.Main) { onResult(entity.id) }
         }
     }
 
@@ -646,4 +695,84 @@ constructor(
             fetchPodcastChannels()
         }
     }
+}
+
+/**
+ * M Music v1.9 (#24): regla que se entiende de una descripción escrita
+ * con palabras normales, como "mis 20 favoritas de Ozuna" o "las que
+ * más escucho".
+ */
+private data class SmartPlaylistRule(
+    val count: Int,
+    val likedOnly: Boolean,
+    val mostPlayed: Boolean,
+    val recent: Boolean,
+    val notPlayed: Boolean,
+    val downloaded: Boolean,
+    val shortOnly: Boolean,
+    val longOnly: Boolean,
+    val artist: String?,
+    val keywords: List<String>,
+) {
+    fun matches(song: Song): Boolean {
+        val title = normalizeForSearch(song.song.title)
+        val artists = song.artists.map { normalizeForSearch(it.name) }
+        if (likedOnly && !song.song.liked) return false
+        if (notPlayed && song.song.totalPlayTime != 0L) return false
+        if (downloaded && song.song.dateDownload == null) return false
+        if (shortOnly && song.song.duration !in 0..<180) return false
+        if (longOnly && song.song.duration <= 300) return false
+        if (artist != null && artists.none { it.contains(normalizeForSearch(artist)) }) return false
+        if (keywords.isNotEmpty()) {
+            val haystack = title + " " + artists.joinToString(" ")
+            if (keywords.any { keyword -> !haystack.contains(normalizeForSearch(keyword)) }) return false
+        }
+        return true
+    }
+}
+
+private fun parseSmartPlaylistDescription(description: String): SmartPlaylistRule {
+    val text = description.lowercase()
+    val count = Regex("\\d+").find(text)?.value?.toIntOrNull()?.coerceIn(1, 200) ?: 25
+    val likedOnly = text.contains("favorit") || text.contains("me gusta") || text.contains("que me gustan")
+    val mostPlayed =
+        text.contains("más escuchad") || text.contains("mas escuchad") ||
+            text.contains("que más escucho") || text.contains("que mas escucho")
+    val recent = text.contains("reciente") || text.contains("nueva") || text.contains("última") || text.contains("ultima")
+    val notPlayed =
+        text.contains("sin reproducir") || text.contains("no he escuchado") || text.contains("no escuchad")
+    val downloaded = text.contains("descargad")
+    val shortOnly = text.contains("corta")
+    val longOnly = text.contains("larga")
+    // Artista después de "de": "favoritas de Ozuna", "canciones de Eminem".
+    val artist =
+        Regex(" de ([a-záéíóúñü ]+?)(?: favorit| más| mas| reciente| nueva| última| ultima| corta| larga| descargad| sin | que |\$)")
+            .find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+    // Palabras sueltas que quedan: se buscan en el título o en el artista.
+    val stopWords =
+        setOf(
+            "mis", "las", "los", "una", "uno", "con", "para", "por", "que", "más", "mas", "canciones", "cancion",
+            "lista", "crear", "haz", "hazme", "pon", "quiero", "dame", "todas", "todos", "favoritas", "favoritos",
+            "favorita", "favorito", "escuchadas", "escuchados", "escuchada", "escuchado", "escucho", "recientes",
+            "reciente", "nuevas", "nuevos", "nueva", "nuevo", "últimas", "ultimas", "última", "ultima", "cortas",
+            "cortos", "corta", "corto", "largas", "largos", "larga", "largo", "descargadas", "descargados",
+            "descargada", "descargado", "reproducir", "reproducidas", "reproducidos", "gusta", "gustan", "sin",
+            "he", "no", "de",
+        )
+    val keywords =
+        text.split(Regex("[^a-záéíóúñü0-9]+"))
+            .filter { it.length >= 3 && it !in stopWords && !it.all { char -> char.isDigit() } }
+            .distinct()
+    return SmartPlaylistRule(
+        count = count,
+        likedOnly = likedOnly,
+        mostPlayed = mostPlayed,
+        recent = recent,
+        notPlayed = notPlayed,
+        downloaded = downloaded,
+        shortOnly = shortOnly,
+        longOnly = longOnly,
+        artist = artist,
+        keywords = keywords,
+    )
 }

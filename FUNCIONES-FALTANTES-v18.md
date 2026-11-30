@@ -19,7 +19,7 @@ desde cero, usando Mili Music solo como referencia de QUÉ hace cada función.
 - #76 Restaurar la copia — existe (Respaldo y restauración en Ajustes).
 - #81 Base de datos AutoEQ — existe de otra forma: búsqueda en GitHub por
   nombre de audífonos (`GitHubAutoEqSearch`), descarga el perfil bajo demanda.
-- #82 Importar ecualizadores — existe (`importCustomProfile`). Falta EXPORTAR.
+- #82 Importar y exportar ecualizadores — importar existe (`importCustomProfile`); exportar a JSON e importar el JSON, EN v1.9.
 - #105 Alarmas — existe (`AlarmSettings`, con lista y subida gradual).
 - #126 Estadísticas — existe (pantalla Estadísticas: más escuchados).
 - #20 Recomendaciones de la semana — cubierto en parte por "Descubre a diario"
@@ -62,15 +62,60 @@ Detalle de la entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.8.
 15. #124 Resumen hablado del día — escuchar con voz cuántas canciones y
     minutos se escucharon hoy.
 
-## Pendientes para v1.9 y siguientes (por prioridad)
+## v1.9 — SEGUNDO GRUPO (✅ EN CONSTRUCCIÓN 2026-11-30, ver BUILD-LOG-MMC-1.0.md)
+
+Lo pidió Diego el 2026-11-30 13:49 CST: huella para bloquear la aplicación
+y que nadie más pueda escuchar ni ver lo que escucha. Detalle de la
+entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.9.
+
+1. #147 Bloquear la aplicación (huella o PIN) — BiometricPrompt con huella;
+   si no hay huella registrada, el PIN del teléfono. Al abrir la app pide
+   la huella antes de mostrar nada; se vuelve a bloquear al salir de la app.
+   Interruptor en Ajustes → Privacidad → Seguridad (apagado por defecto).
+2. #64 Pedir la huella para descargar audio — interruptor en Ajustes del
+   reproductor (apagado por defecto): al descargar audio como archivo pide
+   la huella primero. Cubre canción, reproductor, álbum y lista.
+3. #24 Listas inteligentes con palabras normales — en Biblioteca → Listas,
+   botón "Lista inteligente": se escribe p. ej. "mis 20 favoritas de Ozuna"
+   o "las que más escucho" y se crea la lista con esas canciones (sin IA
+   en la nube; entiende número, favoritas, más escuchadas, recientes, sin
+   reproducir, descargadas, cortas, largas y "de <artista>").
+4. #19 Búsqueda avanzada en la biblioteca — botón de filtros en Biblioteca →
+   Canciones: artista, año, duración (corta <3 min / larga >5 min), solo
+   favoritas, solo descargadas, solo sin reproducir.
+5. #53 Escuchar sin conexión programado — interruptor en Ajustes del
+   reproductor: una vez al día, solo con Wi-Fi, descarga las 20 canciones
+   que más se escuchan (WorkManager).
+6. #82 Exportar ecualizadores — en la pantalla del ecualizador, menú +:
+   exportar todos los perfiles guardados a un JSON e importar un JSON
+   exportado antes (se mezclan con los que ya hay).
+7. #73 Respaldo automático — interruptor en Ajustes → Respaldo y
+   restauración: una vez al día escribe el mismo respaldo que "Crear
+   respaldo" en filesDir/auto-backups/ y guarda los últimos 5.
+8. #143 Modo de baja visión — en Ajustes → Apariencia: letra mínima del
+   130% y fondo negro puro (con tema oscuro). No toca los ajustes del
+   usuario: solo se deriva de ellos mientras está activo.
+9. #144 Modo para daltonismo — en Ajustes → Apariencia: el color del tema
+   pasa a azul seguro para daltonismo (paleta Okabe-Ito, 0xFF0072B2) y el
+   color dinámico de la carátula no lo cambia mientras está activo.
+
+No entraron en v1.9 (se dejan para después, con motivo):
+- #146 Modo prestado — APLAZADO: se solapa con el bloqueo de la app (#147,
+  ya en v1.9); ocultar el contenido personal necesitaría tapar listas,
+  historial y estadísticas en toda la interfaz, no es un cambio limpio
+  en una versión.
+- #74 Copia completa a Google Drive — APLAZADO: la aplicación no tiene
+  ninguna integración con la API de Drive; el respaldo automático (#73)
+  deja el zip en el teléfono y se puede subir a Drive a mano.
+- #75 Copia protegida con huella o código — APLAZADO: no hay dónde guardar
+  un PIN propio de la app de forma segura; el bloqueo de la app (#147)
+  cubre la misma necesidad (nadie abre la app sin huella/PIN).
+- #62 Bajar en varios tramos a la vez — no se intentó en v1.9 (la descarga
+  en un solo tramo con reintento entero sigue valiendo).
+
+## Pendientes para v1.10 y siguientes (por prioridad)
 
 ### Biblioteca y listas
-- #24 Listas inteligentes con palabras normales ("20 canciones tranquilas
-  para estudiar") — entender palabras clave, sin IA en la nube.
-- #19 Búsqueda avanzada en la biblioteca — filtros: artista, año, duración,
-  favoritas, descargadas, sin reproducir.
-- #53 Escuchar sin conexión programado — guardar solo lo que más se escucha.
-- #82 Exportar ecualizadores (importar ya existe).
 - #45 Subir tus propias canciones — NO se puede con la API actual de
   YouTube Music que usa la aplicación (innertubex no tiene subida);
   queda bloqueado salvo que aparezca otra vía.
@@ -78,9 +123,6 @@ Detalle de la entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.8.
 ### Descargas
 - #62 Bajar en varios tramos a la vez — no implementado en v1.8 (descarga
   en un solo tramo; si un tramo falla se reintenta la descarga entera).
-- #64 Pedir la huella para descargar audio — no implementado en v1.8
-  (decisión: no poner un bloqueo biométrico a una descarga propia;
-  si Diego lo quiere, se añade).
 - #65 Descargar audio desde el lector de pantalla — cubierto en la práctica
   en v1.8: la descarga es un elemento del menú con su nombre, legible por
   el lector; no hay una acción aparte.
@@ -125,17 +167,22 @@ Detalle de la entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.8.
   #130 Aniversarios de la aplicación.
 
 ### Respaldo
-- #73 Respaldo automático (programado, varias copias).
-- #74 Copia completa a Google Drive (en la propia cuenta de Google).
-- #75 Copia protegida con huella o código.
-  (#76 Restaurar YA existe.)
+- #74 Copia completa a Google Drive (en la propia cuenta de Google) —
+  APLAZADO en v1.9: sin integración con la API de Drive; el respaldo
+  automático (#73, ya en v1.9) deja el zip y se sube a mano.
+- #75 Copia protegida con huella o código — APLAZADO en v1.9: no hay
+  dónde guardar un PIN propio de forma segura; el bloqueo de la app
+  (#147, ya en v1.9) cubre la misma necesidad.
+  (#73 Respaldo automático y #76 Restaurar YA existen.)
 
 ### Accesibilidad y apariencia
-- #143 Modo de baja visión (alto contraste), #144 Daltonismo.
+- #143 Modo de baja visión, #144 Daltonismo, #147 Bloquear la aplicación —
+  EN v1.9.
 - #145 Iconos de temporada.
 - #162 Descanso y letra — en parte existe (tamaño de letra de la letra);
   faltan pausas de descanso y lectura línea por línea.
-- #146 Modo prestado, #147 Bloquear la aplicación (PIN o huella).
+- #146 Modo prestado — APLAZADO en v1.9 (se solapa con #147; tapar todo
+  el contenido personal no es un cambio limpio en una versión).
 
 ### Salud y bienestar
 - #148 Protección de la audición, #149 Resumen de escucha con auriculares,

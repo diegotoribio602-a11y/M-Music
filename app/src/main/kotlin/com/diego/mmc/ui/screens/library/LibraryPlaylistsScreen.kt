@@ -48,6 +48,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -125,6 +127,9 @@ fun LibraryPlaylistsScreen(
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val context = LocalContext.current
+    // M Music v1.9 (#24): lista inteligente.
+    val smartPlaylistEmptyStr = stringResource(R.string.smart_playlist_empty)
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -388,6 +393,35 @@ fun LibraryPlaylistsScreen(
 
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
 
+    // M Music v1.9 (#24): diálogo de lista inteligente.
+    var showSmartPlaylistDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showSmartPlaylistDialog) {
+        TextFieldDialog(
+            icon = { Icon(painter = painterResource(R.drawable.playlist_add), contentDescription = null) },
+            title = { Text(text = stringResource(R.string.smart_playlist)) },
+            placeholder = { Text(text = stringResource(R.string.smart_playlist_hint)) },
+            onDismiss = { showSmartPlaylistDialog = false },
+            onDone = { description ->
+                viewModel.createSmartPlaylist(description) { playlistId ->
+                    if (playlistId != null) {
+                        navController.navigate("local_playlist/$playlistId")
+                    } else {
+                        Toast.makeText(context, smartPlaylistEmptyStr, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            extraContent = {
+                Text(
+                    text = stringResource(R.string.smart_playlist_examples),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
+            },
+        )
+    }
+
     // M Music v1.8 (#36): diálogos de carpetas.
     var showCreateFolderDialog by rememberSaveable { mutableStateOf(false) }
     var folderToRename by remember { mutableStateOf<PlaylistFolderEntity?>(null) }
@@ -500,6 +534,17 @@ fun LibraryPlaylistsScreen(
                 Icon(
                     painter = painterResource(R.drawable.add),
                     contentDescription = stringResource(R.string.create_folder),
+                )
+            }
+
+            // M Music v1.9 (#24): lista inteligente.
+            IconButton(
+                onClick = { showSmartPlaylistDialog = true },
+                modifier = Modifier.padding(start = 8.dp).size(40.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.playlist_add),
+                    contentDescription = stringResource(R.string.smart_playlist),
                 )
             }
 

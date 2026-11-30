@@ -57,8 +57,10 @@ import com.diego.mmc.constants.CropAlbumArtKey
 import com.diego.mmc.constants.DefaultOpenTabKey
 import com.diego.mmc.constants.DensityScale
 import com.diego.mmc.constants.DensityScaleKey
+import com.diego.mmc.constants.ColorBlindModeKey
 import com.diego.mmc.constants.FontScale
 import com.diego.mmc.constants.FontScaleKey
+import com.diego.mmc.constants.LowVisionModeKey
 import com.diego.mmc.constants.DynamicThemeKey
 import com.diego.mmc.constants.EnableDynamicIconKey
 import com.diego.mmc.constants.EnableHighRefreshRateKey
@@ -278,6 +280,15 @@ fun AppearanceSettings(
 
     // M Music v1.8 (#142): letras grandes.
     val (fontScale, onFontScaleChange) = rememberPreference(FontScaleKey, defaultValue = 1f)
+    // M Music v1.9 (#143/#144): modo de baja visión y modo para daltonismo.
+    val (lowVisionMode, onLowVisionModeChange) = rememberPreference(
+        LowVisionModeKey,
+        defaultValue = false,
+    )
+    val (colorBlindMode, onColorBlindModeChange) = rememberPreference(
+        ColorBlindModeKey,
+        defaultValue = false,
+    )
     var showFontScaleDialog by rememberSaveable { mutableStateOf(false) }
 
     val (listenTogetherInTopBar, onListenTogetherInTopBarChange) =
@@ -1722,6 +1733,52 @@ fun AppearanceSettings(
                             Text("${(FontScale.fromValue(fontScale).value * 100).toInt()}%")
                         },
                         onClick = { showFontScaleDialog = true },
+                    ),
+                    // M Music v1.9 (#143): modo de baja visión.
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.contrast),
+                        title = { Text(stringResource(R.string.low_vision_mode)) },
+                        description = { Text(stringResource(R.string.low_vision_mode_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = lowVisionMode,
+                                onCheckedChange = onLowVisionModeChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter =
+                                            painterResource(
+                                                id = if (lowVisionMode) R.drawable.check else R.drawable.close,
+                                            ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize),
+                                    )
+                                },
+                            )
+                        },
+                        onClick = { onLowVisionModeChange(!lowVisionMode) },
+                    ),
+                    // M Music v1.9 (#144): modo para daltonismo.
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.palette),
+                        title = { Text(stringResource(R.string.color_blind_mode)) },
+                        description = { Text(stringResource(R.string.color_blind_mode_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = colorBlindMode,
+                                onCheckedChange = onColorBlindModeChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter =
+                                            painterResource(
+                                                id = if (colorBlindMode) R.drawable.check else R.drawable.close,
+                                            ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize),
+                                    )
+                                },
+                            )
+                        },
+                        onClick = { onColorBlindModeChange(!colorBlindMode) },
                     ),
                 ),
         )

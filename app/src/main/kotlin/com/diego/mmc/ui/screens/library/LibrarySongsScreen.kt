@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -37,6 +39,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,8 +54,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -129,6 +135,19 @@ fun LibrarySongsScreen(
 
     val songs by viewModel.allSongs.collectAsStateWithLifecycle()
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
+
+    // M Music v1.9 (#19): búsqueda avanzada en la biblioteca.
+    var showAdvancedSearch by rememberSaveable { mutableStateOf(false) }
+    var advancedArtist by rememberSaveable { mutableStateOf("") }
+    var advancedYear by rememberSaveable { mutableStateOf("") }
+    // Duración: 0 = cualquiera, 1 = corta (menos de 3 minutos), 2 = larga (más de 5 minutos).
+    var advancedDuration by rememberSaveable { mutableIntStateOf(0) }
+    var advancedLikedOnly by rememberSaveable { mutableStateOf(false) }
+    var advancedDownloadedOnly by rememberSaveable { mutableStateOf(false) }
+    var advancedNotPlayedOnly by rememberSaveable { mutableStateOf(false) }
+    val advancedFiltersActive =
+        advancedArtist.isNotBlank() || advancedYear.isNotBlank() || advancedDuration != 0 ||
+            advancedLikedOnly || advancedDownloadedOnly || advancedNotPlayedOnly
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val debouncedSearchQuery by viewModel.debouncedSearchQuery.collectAsStateWithLifecycle()
     val normalizedQuery = remember(debouncedSearchQuery) { debouncedSearchQuery.normalizeForSearch() }
@@ -269,7 +288,21 @@ fun LibrarySongsScreen(
             songs
         }).filter { song ->
             val artistNames = song.artists.map { it.name }.toTypedArray()
-            matchesNormalizedQuery(normalizedQuery, song.song.title, song.album?.title, *artistNames)
+            matchesNormalizedQuery(normalizedQuery, song.song.title, song.album?.title, *artistNames) &&
+                // M Music v1.9 (#19): búsqueda avanzada.
+                (advancedArtist.isBlank() ||
+                    song.artists.any {
+                        normalizeForSearch(it.name).contains(normalizeForSearch(advancedArtist.trim()))
+                    }) &&
+                (advancedYear.isBlank() || song.song.year?.toString() == advancedYear.trim()) &&
+                when (advancedDuration) {
+                    1 -> song.song.duration in 0..<180
+                    2 -> song.song.duration > 300
+                    else -> true
+                } &&
+                (!advancedLikedOnly || song.song.liked) &&
+                (!advancedDownloadedOnly || song.song.dateDownload != null) &&
+                (!advancedNotPlayedOnly || song.song.totalPlayTime == 0L)
         }
 
     // Upload progress dialog
@@ -319,6 +352,33 @@ fun LibrarySongsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+
+    // M Music v1.9 (#19): diálogo de búsqueda avanzada.
+    if (showAdvancedSearch) {
+        AdvancedSearchDialog(
+            artist = advancedArtist,
+            onArtistChange = { advancedArtist = it },
+            year = advancedYear,
+            onYearChange = { advancedYear = it },
+            duration = advancedDuration,
+            onDurationChange = { advancedDuration = it },
+            likedOnly = advancedLikedOnly,
+            onLikedOnlyChange = { advancedLikedOnly = it },
+            downloadedOnly = advancedDownloadedOnly,
+            onDownloadedOnlyChange = { advancedDownloadedOnly = it },
+            notPlayedOnly = advancedNotPlayedOnly,
+            onNotPlayedOnlyChange = { advancedNotPlayedOnly = it },
+            onClear = {
+                advancedArtist = ""
+                advancedYear = ""
+                advancedDuration = 0
+                advancedLikedOnly = false
+                advancedDownloadedOnly = false
+                advancedNotPlayedOnly = false
+            },
+            onDismiss = { showAdvancedSearch = false },
+        )
     }
 
     Box(
@@ -416,6 +476,23 @@ fun LibrarySongsScreen(
                             contentDescription = stringResource(R.string.search),
                         )
                     }
+
+                    // M Music v1.9 (#19): botón de búsqueda avanzada.
+                    IconButton(
+                        onClick = { showAdvancedSearch = true },
+                        modifier = Modifier.padding(end = 8.dp).size(40.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.tune),
+                            contentDescription =
+                                stringResource(
+                                    if (advancedFiltersActive) R.string.advanced_search_active else R.string.advanced_search,
+                                ),
+                            tint =
+                                if (advancedFiltersActive) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
 
@@ -504,5 +581,109 @@ fun LibrarySongsScreen(
                 }
             },
         )
+    }
+}
+
+/**
+ * M Music v1.9 (#19): búsqueda avanzada en la biblioteca — filtrar por
+ * artista, año, duración (corta/larga), solo favoritas, solo descargadas
+ * y solo sin reproducir. Los filtros se aplican en cuanto se cambian.
+ */
+@Composable
+private fun AdvancedSearchDialog(
+    artist: String,
+    onArtistChange: (String) -> Unit,
+    year: String,
+    onYearChange: (String) -> Unit,
+    duration: Int,
+    onDurationChange: (Int) -> Unit,
+    likedOnly: Boolean,
+    onLikedOnlyChange: (Boolean) -> Unit,
+    downloadedOnly: Boolean,
+    onDownloadedOnlyChange: (Boolean) -> Unit,
+    notPlayedOnly: Boolean,
+    onNotPlayedOnlyChange: (Boolean) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DefaultDialog(
+        onDismiss = onDismiss,
+        icon = {
+            Icon(
+                painter = painterResource(R.drawable.tune),
+                contentDescription = null,
+            )
+        },
+        title = { Text(stringResource(R.string.advanced_search)) },
+        buttons = {
+            TextButton(onClick = onClear) {
+                Text(stringResource(R.string.clear_filters))
+            }
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.apply))
+            }
+        },
+    ) {
+        OutlinedTextField(
+            value = artist,
+            onValueChange = onArtistChange,
+            label = { Text(stringResource(R.string.advanced_search_artist)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = year,
+            onValueChange = { onYearChange(it.filter { char -> char.isDigit() }.take(4)) },
+            label = { Text(stringResource(R.string.advanced_search_year)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.advanced_search_duration),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        listOf(
+            0 to R.string.advanced_search_duration_any,
+            1 to R.string.advanced_search_duration_short,
+            2 to R.string.advanced_search_duration_long,
+        ).forEach { (value, labelRes) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onDurationChange(value) },
+            ) {
+                RadioButton(
+                    selected = duration == value,
+                    onClick = { onDurationChange(value) },
+                )
+                Text(stringResource(labelRes))
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        listOf(
+            Triple(likedOnly, R.string.advanced_search_liked_only, onLikedOnlyChange),
+            Triple(downloadedOnly, R.string.advanced_search_downloaded_only, onDownloadedOnlyChange),
+            Triple(notPlayedOnly, R.string.advanced_search_not_played_only, onNotPlayedOnlyChange),
+        ).forEach { (checked, labelRes, onChange) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onChange(!checked) },
+            ) {
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = onChange,
+                )
+                Text(stringResource(labelRes))
+            }
+        }
     }
 }
