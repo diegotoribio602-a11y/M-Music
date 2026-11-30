@@ -9,6 +9,7 @@ import com.diego.mmc.BuildConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -39,9 +40,8 @@ object Updater {
     private var cachedAllReleases: List<ReleaseInfo> = emptyList()
     
     private const val CHECK_INTERVAL_MILLIS = 2 * 60 * 60 * 1000L // 2 hours
-    private const val GITHUB_API_BASE = "https://api.github.com/repos/MetrolistGroup/Metrolist"
-    private const val KMP_LATEST_RELEASE_URL = "https://api.github.com/repos/MetrolistGroup/Metrolist-KMP/releases/latest"
-    private const val KMP_APK_NAME = "Metrolist.apk"
+    // M Music's own repo: the updater must never offer the original Metrolist.
+    private const val GITHUB_API_BASE = "https://api.github.com/repos/diegotoribio602-a11y/M-Music"
 
     /**
      * Compares two version strings.
@@ -81,9 +81,10 @@ object Updater {
     }
 
     /**
-     * Parse release assets from GitHub API response
+     * Parse release assets from GitHub API response.
+     * Internal for tests: the updater must resolve M Music asset names.
      */
-    private fun parseAssets(assetsArray: JSONArray): List<ReleaseAsset> {
+    internal fun parseAssets(assetsArray: JSONArray): List<ReleaseAsset> {
         val assets = mutableListOf<ReleaseAsset>()
         
         for (i in 0 until assetsArray.length()) {
@@ -96,10 +97,12 @@ object Updater {
             val downloadUrl = asset.getString("browser_download_url")
             val size = asset.getLong("size")
             
-            // Parse architecture and variant from filename
+            // Parse architecture and variant from filename.
+            // M Music releases carry "M-Music-<version>.apk" (or the CI artifact
+            // "app-foss-release.apk"); both are the single universal FOSS APK.
             val (arch, variant) = when {
-                name == "Metrolist.apk" -> "universal" to "foss"
-                name == "Metrolist-with-Google-Cast.apk" -> "universal" to "gms"
+                name == "M-Music.apk" || (name.startsWith("M-Music-") && name.endsWith(".apk")) -> "universal" to "foss"
+                name == "app-foss-release.apk" -> "universal" to "foss"
                 name.startsWith("app-") && name.endsWith("-release.apk") -> {
                     val arch = name.removePrefix("app-").removeSuffix("-release.apk")
                     arch to "foss"
@@ -120,28 +123,36 @@ object Updater {
     }
 
     /**
-     * Fetch latest release from GitHub API
+     * Fetch latest release from GitHub API.
+     * Returns null (success) when the repo has no releases yet (404):
+     * that is not an error and must not surface as one — simply no update.
      */
-    suspend fun getLatestRelease(forceRefresh: Boolean = false): Result<ReleaseInfo> =
+    suspend fun getLatestRelease(forceRefresh: Boolean = false): Result<ReleaseInfo?> =
         withContext(Dispatchers.IO) {
             runCatching {
                 // Return cached if available and not forcing refresh
                 if (cachedReleaseInfo != null && !forceRefresh) {
                     return@runCatching cachedReleaseInfo!!
                 }
-                
-                val response = client.get("$GITHUB_API_BASE/releases/latest")
-                    .bodyAsText()
-                val json = JSONObject(response)
-                
+
+                val httpResponse = client.get("$GITHUB_API_BASE/releases/latest")
+                if (httpResponse.status == HttpStatusCode.NotFound) {
+                    lastCheckTime = System.currentTimeMillis()
+                    return@runCatching null
+                }
+                val json = JSONObject(httpResponse.bodyAsText())
+                val tagName = json.getString("tag_name")
+
                 val releaseInfo = ReleaseInfo(
-                    tagName = json.getString("tag_name"),
-                    versionName = json.getString("name"),
-                    description = json.getString("body"),
+                    tagName = tagName,
+                    // Derive the version from the tag, not the release title:
+                    // titles like "M Music 1.1" do not parse as versions.
+                    versionName = tagName.removePrefix("v"),
+                    description = json.optString("body"),
                     releaseDate = json.getString("published_at"),
                     assets = parseAssets(json.getJSONArray("assets"))
                 )
-                
+
                 cachedReleaseInfo = releaseInfo
                 lastCheckTime = System.currentTimeMillis()
                 releaseInfo
@@ -163,55 +174,36 @@ object Updater {
                 var hasMore = true
                 
                 while (hasMore && page <= 10) { // Limit to 10 pages
-                    val response = client.get("$GITHUB_API_BASE/releases?page=$page&per_page=30")
-                        .bodyAsText()
-                    val json = JSONArray(response)
-                    
+                    val httpResponse = client.get("$GITHUB_API_BASE/releases?page=$page&per_page=30")
+                    if (httpResponse.status == HttpStatusCode.NotFound) {
+                        // No releases in the repo yet: empty list, not an error.
+                        hasMore = false
+                        break
+                    }
+                    val json = JSONArray(httpResponse.bodyAsText())
+
                     if (json.length() == 0) {
                         hasMore = false
                         break
                     }
-                    
+
                     for (i in 0 until json.length()) {
                         val releaseObj = json.getJSONObject(i)
+                        val tagName = releaseObj.getString("tag_name")
                         releases.add(ReleaseInfo(
-                            tagName = releaseObj.getString("tag_name"),
-                            versionName = releaseObj.getString("name"),
-                            description = releaseObj.getString("body"),
+                            tagName = tagName,
+                            versionName = tagName.removePrefix("v"),
+                            description = releaseObj.optString("body"),
                             releaseDate = releaseObj.getString("published_at"),
                             assets = parseAssets(releaseObj.getJSONArray("assets"))
                         ))
                     }
-                    
+
                     page++
                 }
                 
                 cachedAllReleases = releases
                 releases
-            }
-        }
-
-    internal fun parseKmpRelease(response: String): ReleaseInfo? {
-        val release = JSONObject(response)
-        val assets = parseAssets(release.getJSONArray("assets")).filter { it.name == KMP_APK_NAME }
-        val tagName = release.getString("tag_name")
-
-        return ReleaseInfo(
-            tagName = tagName,
-            versionName = tagName.removePrefix("v"),
-            description = release.optString("body").takeUnless { release.isNull("body") }.orEmpty(),
-            releaseDate = release.getString("published_at"),
-            assets = assets,
-        ).takeIf { assets.isNotEmpty() }
-    }
-
-    /**
-     * Returns the latest stable KMP release when it includes an Android APK.
-     */
-    suspend fun getLatestKmpRelease(): Result<ReleaseInfo?> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                parseKmpRelease(client.get(KMP_LATEST_RELEASE_URL).bodyAsText())
             }
         }
 
@@ -246,7 +238,11 @@ object Updater {
                 
                 val result = getLatestRelease(forceRefresh = true)
                 if (result.isSuccess) {
-                    val releaseInfo = result.getOrThrow()
+                    val releaseInfo = result.getOrNull()
+                    if (releaseInfo == null) {
+                        // No releases in the repo yet: no update, no error.
+                        return@runCatching null to false
+                    }
                     val hasUpdate = isUpdateAvailable(
                         BuildConfig.BASE_VERSION_NAME,
                         releaseInfo.versionName
