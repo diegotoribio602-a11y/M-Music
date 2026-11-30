@@ -1081,6 +1081,8 @@
     <string name="advanced_search_favorites">Favorites</string>
     <string name="advanced_search_downloaded">Downloaded</string>
     <string name="advanced_search_clear">Clear filters</string>
+    <string name="advanced_search_active">Advanced search (filters active)</string>
+    <string name="apply">Apply</string>
     <string name="smart_playlist">Smart playlist</string>
     <string name="smart_playlist_desc">Describe the playlist in plain words, for example: 20 calm songs to study.</string>
     <string name="smart_playlist_hint">For example: 20 calm songs to study</string>
@@ -1088,9 +1090,11 @@
     <string name="smart_playlist_empty">No songs match that description.</string>
     <string name="smart_playlist_created">Smart playlist created with %1$d songs.</string>
     <string name="smart_playlist_name_hint">Playlist name</string>
+    <string name="smart_playlist_examples">Examples: "my 20 favorite Ozuna songs", "the ones I listen to most", "short songs I have not played yet".</string>
     <string name="export_eq_profiles">Export equalizers</string>
     <string name="export_eq_profiles_desc">Save all saved equalizer profiles to a file.</string>
     <string name="export_eq_success">Equalizers exported.</string>
     <string name="export_eq_failed">Could not export the equalizers.</string>
     <string name="import_eq_success">Equalizers imported.</string>
+    <string name="import_eq_profiles">Import saved equalizers</string>
 </resources>

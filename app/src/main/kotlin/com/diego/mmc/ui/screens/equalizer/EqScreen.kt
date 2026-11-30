@@ -121,7 +121,7 @@ fun EqScreen(
                     context.contentResolver.openOutputStream(uri)?.use { output ->
                         output.write(viewModel.exportProfilesJson().toByteArray(Charsets.UTF_8))
                     }
-                    Toast.makeText(context, context.getString(R.string.eq_profiles_exported), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.export_eq_success), Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     showError = context.getString(R.string.error_file_open, e.message)
                 }
@@ -142,10 +142,10 @@ fun EqScreen(
                     } else {
                         viewModel.importProfilesJson(
                             jsonText,
-                            onSuccess = { count ->
+                            onSuccess = {
                                 Toast.makeText(
                                     context,
-                                    context.getString(R.string.eq_profiles_imported, count),
+                                    context.getString(R.string.import_eq_success),
                                     Toast.LENGTH_SHORT,
                                 ).show()
                             },
@@ -290,7 +290,7 @@ private fun EqScreenContent(
                             )
                             // M Music v1.9 (#82): exportar e importar perfiles guardados.
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.eq_export_profiles)) },
+                                text = { Text(stringResource(R.string.export_eq_profiles)) },
                                 leadingIcon = {
                                     Icon(
                                         painter = painterResource(R.drawable.download),
@@ -300,7 +300,7 @@ private fun EqScreenContent(
                                 onClick = onExportProfilesClicked
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.eq_import_profiles)) },
+                                text = { Text(stringResource(R.string.import_eq_profiles)) },
                                 leadingIcon = {
                                     Icon(
                                         painter = painterResource(R.drawable.upload),

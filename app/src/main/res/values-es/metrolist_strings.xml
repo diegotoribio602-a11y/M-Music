@@ -964,6 +964,8 @@
     <string name="advanced_search_favorites">Favoritas</string>
     <string name="advanced_search_downloaded">Descargadas</string>
     <string name="advanced_search_clear">Quitar filtros</string>
+    <string name="advanced_search_active">Búsqueda avanzada (filtros activos)</string>
+    <string name="apply">Aplicar</string>
     <string name="smart_playlist">Lista inteligente</string>
     <string name="smart_playlist_desc">Describe la lista con palabras normales, por ejemplo: 20 canciones tranquilas para estudiar.</string>
     <string name="smart_playlist_hint">Por ejemplo: 20 canciones tranquilas para estudiar</string>
@@ -971,9 +973,11 @@
     <string name="smart_playlist_empty">Ninguna canción coincide con esa descripción.</string>
     <string name="smart_playlist_created">Lista inteligente creada con %1$d canciones.</string>
     <string name="smart_playlist_name_hint">Nombre de la lista</string>
+    <string name="smart_playlist_examples">Ejemplos: «mis 20 favoritas de Ozuna», «las que más escucho», «canciones cortas sin reproducir».</string>
     <string name="export_eq_profiles">Exportar ecualizadores</string>
     <string name="export_eq_profiles_desc">Guardar todos los ecualizadores guardados en un archivo.</string>
     <string name="export_eq_success">Ecualizadores exportados.</string>
     <string name="export_eq_failed">No se pudieron exportar los ecualizadores.</string>
     <string name="import_eq_success">Ecualizadores importados.</string>
+    <string name="import_eq_profiles">Importar ecualizadores guardados</string>
 </resources>

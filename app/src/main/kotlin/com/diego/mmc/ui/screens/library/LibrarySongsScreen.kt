@@ -292,7 +292,7 @@ fun LibrarySongsScreen(
                 // M Music v1.9 (#19): búsqueda avanzada.
                 (advancedArtist.isBlank() ||
                     song.artists.any {
-                        normalizeForSearch(it.name).contains(normalizeForSearch(advancedArtist.trim()))
+                        it.name.normalizeForSearch().contains(advancedArtist.trim().normalizeForSearch())
                     }) &&
                 (advancedYear.isBlank() || song.song.year?.toString() == advancedYear.trim()) &&
                 when (advancedDuration) {
@@ -617,7 +617,7 @@ private fun AdvancedSearchDialog(
         title = { Text(stringResource(R.string.advanced_search)) },
         buttons = {
             TextButton(onClick = onClear) {
-                Text(stringResource(R.string.clear_filters))
+                Text(stringResource(R.string.advanced_search_clear))
             }
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.apply))
@@ -647,9 +647,9 @@ private fun AdvancedSearchDialog(
             modifier = Modifier.fillMaxWidth(),
         )
         listOf(
-            0 to R.string.advanced_search_duration_any,
-            1 to R.string.advanced_search_duration_short,
-            2 to R.string.advanced_search_duration_long,
+            0 to R.string.advanced_search_any,
+            1 to R.string.advanced_search_short,
+            2 to R.string.advanced_search_long,
         ).forEach { (value, labelRes) ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -667,9 +667,9 @@ private fun AdvancedSearchDialog(
         }
         Spacer(Modifier.height(8.dp))
         listOf(
-            Triple(likedOnly, R.string.advanced_search_liked_only, onLikedOnlyChange),
-            Triple(downloadedOnly, R.string.advanced_search_downloaded_only, onDownloadedOnlyChange),
-            Triple(notPlayedOnly, R.string.advanced_search_not_played_only, onNotPlayedOnlyChange),
+            Triple(likedOnly, R.string.advanced_search_favorites, onLikedOnlyChange),
+            Triple(downloadedOnly, R.string.advanced_search_downloaded, onDownloadedOnlyChange),
+            Triple(notPlayedOnly, R.string.advanced_search_not_played, onNotPlayedOnlyChange),
         ).forEach { (checked, labelRes, onChange) ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
