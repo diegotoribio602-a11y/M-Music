@@ -259,6 +259,19 @@
             </intent-filter>
         </service>
 
+        <!-- M Music v1.9 (#15): pausar cuando llega una notificación o una
+             nota de voz. El sistema solo lo activa si Diego da el permiso
+             de acceso a notificaciones en los ajustes del teléfono. -->
+        <service
+            android:name=".playback.PlaybackNotificationListener"
+            android:exported="true"
+            android:label="@string/pause_on_notification"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Receiver for Listen Together notification actions (Approve/Reject) -->
         <receiver
             android:name=".listentogether.ListenTogetherActionReceiver"

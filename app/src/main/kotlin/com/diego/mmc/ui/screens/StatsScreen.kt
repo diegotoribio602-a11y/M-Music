@@ -206,6 +206,9 @@ fun StatsScreen(
     val dailyAnnouncer = remember { VoiceAnnouncer(context) }
     val dailySummaryText = stringResource(R.string.daily_summary_text)
     val dailySummaryEmpty = stringResource(R.string.daily_summary_empty)
+    // M Music v1.9 (#125): resumen hablado de la semana (mismo motor).
+    val weeklySummaryText = stringResource(R.string.weekly_summary_text)
+    val weeklySummaryEmpty = stringResource(R.string.weekly_summary_empty)
 
     DisposableEffect(Unit) {
         onDispose { dailyAnnouncer.shutdown() }
@@ -371,6 +374,39 @@ fun StatsScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.daily_spoken_summary))
+                }
+            }
+
+            // M Music v1.9 (#125): escuchar el resumen de la semana.
+            // Cuenta los últimos 7 días (hoy incluido) con la misma
+            // consulta del resumen del día, desde el inicio de hace 6 días.
+            item(key = "weekly_spoken_summary") {
+                FilledTonalButton(
+                    onClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            val weekStartMs =
+                                LocalDate.now().minusDays(6).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+                            val count = database.todayEventCount(weekStartMs)
+                            val minutes = database.todayPlayTimeMs(weekStartMs) / 60000
+                            val text =
+                                if (count <= 0) {
+                                    weeklySummaryEmpty
+                                } else {
+                                    String.format(weeklySummaryText, count, minutes)
+                                }
+                            dailyAnnouncer.speak(text)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.volume_up),
+                        contentDescription = null,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.weekly_spoken_summary))
                 }
             }
 

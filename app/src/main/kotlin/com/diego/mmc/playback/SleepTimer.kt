@@ -22,7 +22,21 @@ class SleepTimer(
     private val scope: CoroutineScope,
     var player: Player,
     private val onVolumeMultiplierChanged: (Float) -> Unit = {},
+    // M Music v1.9 (#98): avisa al servicio cuando el temporizador se
+    // activa, se cancela o termina, para que el asistente lo diga por voz.
+    private val onTimerEvent: (TimerEvent) -> Unit = {},
 ) : Player.Listener {
+    /**
+     * M Music v1.9 (#98): lo que le pasa al temporizador. El servicio lo
+     * convierte en palabras ("Temporizador activado, 15 minutos"...).
+     */
+    sealed interface TimerEvent {
+        data class Started(val minutes: Int) : TimerEvent
+        data object StartedEndOfSong : TimerEvent
+        data object Cancelled : TimerEvent
+        data object Finished : TimerEvent
+    }
+
     private companion object {
         private const val TIMER_TICK_MS = 1000L
         private const val FADE_OUT_WINDOW_MS = 60_000L
@@ -57,6 +71,13 @@ class SleepTimer(
         sleepTimerJob = null
         updateVolumeMultiplier(1f)
         fadeOutEnabled = fadeOut
+
+        // M Music v1.9 (#98): avisar de que el temporizador se activó.
+        if (minute == -1) {
+            onTimerEvent(TimerEvent.StartedEndOfSong)
+        } else {
+            onTimerEvent(TimerEvent.Started(minute))
+        }
 
         if (minute == -1) {
             pauseWhenSongEnd = true
@@ -117,6 +138,10 @@ class SleepTimer(
     }
 
     fun clear() {
+        // M Music v1.9 (#98): solo se avisa de la cancelación si el
+        // temporizador estaba activo (clear() solo se llama desde el botón
+        // de cancelar del usuario, pero por si acaso se comprueba).
+        val wasActive = isActive
         sleepTimerJob?.cancel()
         sleepTimerJob = null
         pauseWhenSongEnd = false
@@ -124,6 +149,9 @@ class SleepTimer(
         fadeOutEnabled = false
         triggerTime = -1L
         updateVolumeMultiplier(1f)
+        if (wasActive) {
+            onTimerEvent(TimerEvent.Cancelled)
+        }
     }
 
     override fun onMediaItemTransition(
@@ -151,6 +179,10 @@ class SleepTimer(
         fadeOutEnabled = false
         triggerTime = -1L
         updateVolumeMultiplier(1f)
+        // M Music v1.9 (#98): avisar de que el temporizador terminó antes
+        // de pausar (el servicio suprime el "En pausa" que vendría después,
+        // para no decir dos cosas seguidas).
+        onTimerEvent(TimerEvent.Finished)
         player.pause()
     }
 

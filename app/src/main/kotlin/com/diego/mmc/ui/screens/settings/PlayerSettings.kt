@@ -5,7 +5,11 @@
 
 package com.diego.mmc.ui.screens.settings
 
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.layout.Column
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.height
@@ -39,6 +43,7 @@ import androidx.navigation.NavController
 import com.diego.mmc.BuildConfig
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
+import com.diego.mmc.constants.AnnounceEventsKey
 import com.diego.mmc.constants.AnnounceSongKey
 import com.diego.mmc.constants.AssistantTtsEngineKey
 import com.diego.mmc.constants.AssistantTtsPitchKey
@@ -69,6 +74,7 @@ import com.diego.mmc.constants.KeepScreenOn
 import com.diego.mmc.constants.LoudnessLevel
 import com.diego.mmc.constants.LoudnessLevelKey
 import com.diego.mmc.constants.PauseOnMute
+import com.diego.mmc.constants.PauseOnNotificationKey
 import com.diego.mmc.constants.PersistentQueueKey
 import com.diego.mmc.constants.PersistentShuffleAcrossQueuesKey
 import com.diego.mmc.constants.PreventDuplicateTracksInQueueKey
@@ -225,6 +231,11 @@ fun PlayerSettings(
         PauseOnMute,
         defaultValue = false
     )
+    // M Music v1.9 (#15): pausar cuando llega una notificación o nota de voz.
+    val (pauseOnNotification, onPauseOnNotificationChange) = rememberPreference(
+        PauseOnNotificationKey,
+        defaultValue = false
+    )
     val (resumeOnBluetoothConnect, onResumeOnBluetoothConnectChange) = rememberPreference(
         ResumeOnBluetoothConnectKey,
         defaultValue = false
@@ -241,6 +252,11 @@ fun PlayerSettings(
     // M Music v1.8 (#94, #95, #97): asistente de voz.
     val (announceSong, onAnnounceSongChange) = rememberPreference(
         AnnounceSongKey,
+        defaultValue = false
+    )
+    // M Music v1.9 (#98): el asistente dice por voz lo que pasa.
+    val (announceEvents, onAnnounceEventsChange) = rememberPreference(
+        AnnounceEventsKey,
         defaultValue = false
     )
     val (assistantTtsEngine, onAssistantTtsEngineChange) = rememberPreference(
@@ -1271,6 +1287,28 @@ fun PlayerSettings(
                     },
                     onClick = { onAnnounceSongChange(!announceSong) }
                 ),
+                // M Music v1.9 (#98): el asistente dice por voz lo que pasa.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.mic),
+                    title = { Text(stringResource(R.string.announce_events)) },
+                    description = { Text(stringResource(R.string.announce_events_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = announceEvents,
+                            onCheckedChange = onAnnounceEventsChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (announceEvents) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onAnnounceEventsChange(!announceEvents) }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.mic),
                     title = { Text(stringResource(R.string.assistant_tts_engine)) },
@@ -1328,6 +1366,30 @@ fun PlayerSettings(
 
         Spacer(modifier = Modifier.height(27.dp))
 
+        // M Music v1.9 (#15): al activar, hace falta el permiso de acceso
+        // a notificaciones. Si no está dado, se abre la pantalla del
+        // sistema para darlo y se avisa con un mensaje; el ajuste se
+        // activa cuando Diego vuelva y lo encienda de nuevo.
+        val togglePauseOnNotification: () -> Unit = {
+            if (!pauseOnNotification) {
+                val granted =
+                    NotificationManagerCompat.getEnabledListenerPackages(context)
+                        .contains(context.packageName)
+                if (granted) {
+                    onPauseOnNotificationChange(true)
+                } else {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.notification_access_needed),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+            } else {
+                onPauseOnNotificationChange(false)
+            }
+        }
+
         Material3SettingsGroup(
             title = stringResource(R.string.misc),
             items = listOf(
@@ -1370,6 +1432,31 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { onPauseOnMuteChange(!pauseOnMute) }
+                ),
+                // M Music v1.9 (#15): pausar cuando llega una notificación
+                // o una nota de voz (necesita permiso de acceso a
+                // notificaciones; al activar sin permiso se abre la
+                // pantalla del sistema para darlo).
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.notification),
+                    title = { Text(stringResource(R.string.pause_on_notification)) },
+                    description = { Text(stringResource(R.string.pause_on_notification_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = pauseOnNotification,
+                            onCheckedChange = { togglePauseOnNotification() },
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (pauseOnNotification) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { togglePauseOnNotification() }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.bluetooth),

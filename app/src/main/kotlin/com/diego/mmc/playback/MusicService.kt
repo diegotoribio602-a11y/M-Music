@@ -68,6 +68,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.PlayerMessage
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener
@@ -146,6 +147,7 @@ import com.diego.mmc.constants.MediaSessionConstants.CommandToggleLike
 import com.diego.mmc.constants.MediaSessionConstants.CommandToggleRepeatMode
 import com.diego.mmc.constants.MediaSessionConstants.CommandToggleShuffle
 import com.diego.mmc.constants.MediaSessionConstants.CommandToggleStartRadio
+import com.diego.mmc.constants.AnnounceEventsKey
 import com.diego.mmc.constants.AnnounceSongKey
 import com.diego.mmc.constants.PauseListenHistoryKey
 import com.diego.mmc.constants.PrivateSessionKey
@@ -681,8 +683,43 @@ class MusicService :
         )
         player = createExoPlayer(prefs = startupPrefs!!)
         player.addListener(this@MusicService)
+        // M Music v1.9 (#15): el escucha de notificaciones pausa este
+        // reproductor cuando llega una notificación o una nota de voz.
+        NotificationPauseController.player = player
         sleepTimer =
-            SleepTimer(scope, player) { multiplier ->
+            SleepTimer(
+                scope,
+                player,
+                // M Music v1.9 (#98): lo que le pasa al temporizador lo
+                // dice el asistente por voz.
+                onTimerEvent = { event ->
+                    when (event) {
+                        is SleepTimer.TimerEvent.Started ->
+                            maybeAnnounceEvent(
+                                getString(R.string.announce_timer_started, event.minutes),
+                            )
+
+                        SleepTimer.TimerEvent.StartedEndOfSong ->
+                            maybeAnnounceEvent(
+                                getString(R.string.announce_timer_started_end_of_song),
+                            )
+
+                        SleepTimer.TimerEvent.Cancelled ->
+                            maybeAnnounceEvent(
+                                getString(R.string.announce_timer_cancelled),
+                            )
+
+                        SleepTimer.TimerEvent.Finished -> {
+                            // El "En pausa" que vendría justo después se
+                            // suprime: ya se dijo que el temporizador terminó.
+                            suppressNextPauseAnnouncement = true
+                            maybeAnnounceEvent(
+                                getString(R.string.announce_timer_finished),
+                            )
+                        }
+                    }
+                },
+            ) { multiplier ->
                 sleepTimerVolumeMultiplier.value = multiplier
             }
         player.addListener(sleepTimer!!)
@@ -861,6 +898,31 @@ class MusicService :
         playerVolume.debounce(1000).collect(scope) { volume ->
             safeDataStoreEdit { settings ->
                 settings[PlayerVolumeKey] = volume
+            }
+        }
+
+        // M Music v1.9 (#98): avisar por voz cuando empieza una descarga
+        // y cuántas faltan, y cuando terminan todas. Solo se anuncia el
+        // cambio de sesión (de 0 activas a N, y de N a 0), no cada canción,
+        // para no encadenar anuncios en una descarga en lote.
+        downloadUtil.downloads.collect(scope) { downloads ->
+            val active =
+                downloads.values.count { download ->
+                    download.state == Download.STATE_QUEUED ||
+                        download.state == Download.STATE_DOWNLOADING
+                }
+            val wasActive = lastActiveDownloadCount
+            lastActiveDownloadCount = active
+            if (wasActive == 0 && active > 0) {
+                val text =
+                    if (active == 1) {
+                        getString(R.string.announce_download_started_one)
+                    } else {
+                        getString(R.string.announce_download_started, active)
+                    }
+                maybeAnnounceEvent(text)
+            } else if (wasActive > 0 && active == 0) {
+                maybeAnnounceEvent(getString(R.string.announce_downloads_done))
             }
         }
 
@@ -2492,6 +2554,23 @@ class MusicService :
         }
     }
 
+    // M Music v1.9 (#98): decir por voz "Reproduciendo" / "En pausa".
+    // No se anuncia "Reproduciendo" si acaba de anunciarse el título de
+    // la canción (menos de 3 segundos): en ese caso el título ya dice que
+    // suena música, y el cambio suele ser el fundido entre canciones.
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) {
+            if (System.currentTimeMillis() - lastSongAnnouncementMs < 3000L) return
+            maybeAnnounceEvent(getString(R.string.announce_playing))
+        } else {
+            if (suppressNextPauseAnnouncement) {
+                suppressNextPauseAnnouncement = false
+                return
+            }
+            maybeAnnounceEvent(getString(R.string.announce_paused))
+        }
+    }
+
     override fun onMediaItemTransition(
         mediaItem: MediaItem?,
         reason: Int,
@@ -4038,6 +4117,20 @@ class MusicService :
     // M Music v1.8 (#94): voz que anuncia la canción que empieza a sonar.
     private var voiceAnnouncer: VoiceAnnouncer? = null
 
+    // M Music v1.9 (#98): estado para los anuncios de lo que pasa.
+    // lastSongAnnouncementMs evita decir "Reproduciendo" justo después
+    // del título de la canción (por ejemplo, en un cambio con fundido):
+    // el anuncio del título ya dice que suena música.
+    private var lastSongAnnouncementMs = 0L
+
+    // Se pone en true cuando el temporizador termina, para no decir "En
+    // pausa" justo después de "Temporizador terminado".
+    private var suppressNextPauseAnnouncement = false
+
+    // Descargas activas vistas la última vez (para avisar del inicio y
+    // del fin de una sesión de descargas).
+    private var lastActiveDownloadCount = 0
+
     private fun maybeAnnounceSong(mediaItem: MediaItem) {
         if (!dataStore.get(AnnounceSongKey, false)) return
         val metadata = mediaItem.metadata ?: return
@@ -4045,6 +4138,7 @@ class MusicService :
         if (title.isBlank()) return
         val artist = metadata.artists.joinToString(", ") { it.name }
         val text = if (artist.isBlank()) title else "$title, de $artist"
+        lastSongAnnouncementMs = System.currentTimeMillis()
         scope.launch(Dispatchers.IO) {
             try {
                 val announcer =
@@ -4052,6 +4146,23 @@ class MusicService :
                 announcer.speak(text)
             } catch (e: Exception) {
                 Timber.tag(TAG).w(e, "Could not announce song")
+            }
+        }
+    }
+
+    // M Music v1.9 (#98): dice por voz lo que pasa ("Reproduciendo",
+    // "En pausa", descargas, temporizador). Mismo motor y mismas voces
+    // que el anuncio de la canción, con su propio interruptor.
+    private fun maybeAnnounceEvent(text: String) {
+        if (!dataStore.get(AnnounceEventsKey, false)) return
+        if (text.isBlank()) return
+        scope.launch(Dispatchers.IO) {
+            try {
+                val announcer =
+                    voiceAnnouncer ?: VoiceAnnouncer(applicationContext).also { voiceAnnouncer = it }
+                announcer.speak(text)
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "Could not announce event")
             }
         }
     }
@@ -4275,6 +4386,10 @@ class MusicService :
         } catch (_: Exception) {
         }
         voiceAnnouncer = null
+
+        // M Music v1.9 (#15): el escucha de notificaciones ya no tiene
+        // reproductor que pausar.
+        NotificationPauseController.player = null
 
         if (!::player.isInitialized) {
             try {

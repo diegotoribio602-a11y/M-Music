@@ -150,6 +150,7 @@ import com.diego.mmc.constants.EnableHighRefreshRateKey
 import com.diego.mmc.constants.EnableLandscapeScalingKey
 import com.diego.mmc.constants.ExperimentalLyricsKey
 import com.diego.mmc.constants.LastSeenVersionKey
+import com.diego.mmc.constants.LastAnniversaryCelebratedKey
 import com.diego.mmc.constants.ListenTogetherInTopBarKey
 import com.diego.mmc.constants.ListenTogetherUsernameKey
 import com.diego.mmc.constants.LyricsProviderOrderKey
@@ -209,6 +210,7 @@ import com.diego.mmc.utils.SearchRoutes
 import com.diego.mmc.utils.SyncUtils
 import com.diego.mmc.utils.ArtistNameAliases
 import com.diego.mmc.utils.Updater
+import com.diego.mmc.utils.VoiceAnnouncer
 import com.diego.mmc.utils.dataStore
 import com.diego.mmc.utils.safeDataStoreEdit
 import com.diego.mmc.utils.get
@@ -228,6 +230,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import javax.inject.Inject
 
@@ -570,6 +576,70 @@ class MainActivity : FragmentActivity() {
                     onLatestVersionNameChange(BuildConfig.BASE_VERSION_NAME)
                     availableUpdate = null
                 }
+            }
+        }
+
+        // M Music v1.9 (#130): aniversarios de la aplicación. Cuando M
+        // Music cumple un mes o un año sonando con Diego, lo felicita por
+        // voz al abrir la aplicación y deja una notificación. Solo una vez
+        // al día: se guarda la fecha celebrada. La fecha de instalación
+        // es la de la primera instalación de M Music; si se instaló un
+        // día 31, en los meses cortos no hay aniversario ese mes.
+        val anniversaryAnnouncer = remember { VoiceAnnouncer(this@MainActivity) }
+        DisposableEffect(Unit) {
+            onDispose { anniversaryAnnouncer.shutdown() }
+        }
+        LaunchedEffect(Unit) {
+            try {
+                val firstInstallTime =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        packageManager.getPackageInfo(
+                            packageName,
+                            PackageManager.PackageInfoFlags.of(0),
+                        ).firstInstallTime
+                    } else {
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageInfo(packageName, 0).firstInstallTime
+                    }
+                val installDate =
+                    Instant.ofEpochMilli(firstInstallTime).atZone(ZoneId.systemDefault()).toLocalDate()
+                val today = LocalDate.now()
+                val months = ChronoUnit.MONTHS.between(installDate, today)
+                if (months < 1 || today.dayOfMonth != installDate.dayOfMonth) return@LaunchedEffect
+                val preferences = dataStore.data.first()
+                if (preferences[LastAnniversaryCelebratedKey] == today.toString()) return@LaunchedEffect
+                val years = ChronoUnit.YEARS.between(installDate, today)
+                val text =
+                    when {
+                        years >= 1 && today.month == installDate.month ->
+                            if (years == 1L) {
+                                getString(R.string.anniversary_year_one)
+                            } else {
+                                getString(R.string.anniversary_years, years.toInt())
+                            }
+
+                        months == 1L -> getString(R.string.anniversary_month_one)
+                        else -> getString(R.string.anniversary_months, months.toInt())
+                    }
+                val notification =
+                    NotificationCompat
+                        .Builder(this@MainActivity, "anniversaries")
+                        .setSmallIcon(R.drawable.music_note)
+                        .setContentTitle(text)
+                        .setAutoCancel(true)
+                        .build()
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    NotificationManagerCompat.from(this@MainActivity).notify(1002, notification)
+                }
+                anniversaryAnnouncer.speak(text)
+                safeDataStoreEdit { settings ->
+                    settings[LastAnniversaryCelebratedKey] = today.toString()
+                }
+            } catch (e: Exception) {
+                reportException(e)
             }
         }
 

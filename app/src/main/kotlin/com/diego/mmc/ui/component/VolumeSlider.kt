@@ -30,6 +30,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -83,10 +86,17 @@ fun VolumeSlider(
     
     val stopIndicatorColor = MaterialTheme.colorScheme.onSurfaceVariant
 
+    // M Music v1.9 (#83): el deslizador es el volumen propio de la
+    // aplicación (independiente del volumen del sistema) y ahora tiene
+    // nombre para el lector de pantalla.
+    val appVolumeLabel = stringResource(R.string.app_volume)
     Slider(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier,
+        modifier =
+            modifier.semantics {
+                contentDescription = appVolumeLabel
+            },
         enabled = enabled,
         valueRange = 0f..1f,
         onValueChangeFinished = onValueChangeFinished,

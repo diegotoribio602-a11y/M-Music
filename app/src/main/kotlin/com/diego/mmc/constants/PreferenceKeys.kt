@@ -756,6 +756,20 @@ val AssistantTtsEngineKey = stringPreferencesKey("assistant_tts_engine")
 val AssistantTtsRateKey = floatPreferencesKey("assistant_tts_rate")
 val AssistantTtsPitchKey = floatPreferencesKey("assistant_tts_pitch")
 
+// #98 (v1.9): el asistente dice por voz lo que pasa: "Reproduciendo" /
+// "En pausa", cuando empieza una descarga y cuántas faltan, y cuando se
+// activa, se cancela o termina el temporizador. Apagado por defecto.
+val AnnounceEventsKey = booleanPreferencesKey("announce_events")
+
+// #15 (v1.9): pausar cuando llega algo: si está activo, la música se pausa
+// cuando llega una notificación o una nota de voz (necesita permiso de
+// acceso a notificaciones). Apagado por defecto.
+val PauseOnNotificationKey = booleanPreferencesKey("pause_on_notification")
+
+// #130 (v1.9): fecha del último aniversario celebrado (ISO, yyyy-MM-dd),
+// para felicitar solo una vez al día cuando M Music cumple un mes o un año.
+val LastAnniversaryCelebratedKey = stringPreferencesKey("last_anniversary_celebrated")
+
 // ===== M Music v1.9: funciones de Mili Music reimplementadas =====
 
 // #147 Bloquear la aplicación con huella (o PIN del teléfono como

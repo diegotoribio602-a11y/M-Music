@@ -191,6 +191,17 @@ class App :
             }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(channel)
+
+        // M Music v1.9 (#130): canal de los aniversarios de la aplicación.
+        val anniversaryChannel =
+            NotificationChannel(
+                "anniversaries",
+                getString(R.string.anniversary_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = getString(R.string.anniversary_channel_desc)
+            }
+        nm.createNotificationChannel(anniversaryChannel)
     }
 
     private fun observeSettingsChanges() {
