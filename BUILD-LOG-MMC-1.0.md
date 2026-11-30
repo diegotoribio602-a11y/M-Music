@@ -1,8 +1,13 @@
 # BUILD LOG — M Music 1.0 (fork of Metrolist v13.7.0)
 
-## Status: ✅ v1.8 APK BUILT & VERIFIED — 2026-11-30 ~19:35 UTC (run 46494871572)
+## Status: ✅ v1.9 APK BUILT & VERIFIED — 2026-11-30 ~21:02 CST (run 46511048524)
 
-- v1.8 APK: `~/workspace/musica-mmc/apk-1.8/app-foss-release.apk`, 27,248,503 bytes
+- v1.9 APK: `~/workspace/musica-mmc/apk-1.9/app-foss-release.apk`, 27,522,365 bytes
+  - MD5 `b2b3f17333fdbcdf4c5d0daa2617c8be`, SHA-256 `3e33b3173f3430e8a4a1c603afd6b1cc8fdce97922879a8b73070ca648131792`
+  - package `com.diego.mmc`, versionCode `10`, versionName `1.9+0ec8aa3` (base 1.9 + build-commit suffix, upstream convention; commit 0ec8aa3), label "M Music", compileSdk 37, targetSdk 36
+  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.8)
+  - apksigner verify: exit 0; new class confirmed in dex (`PlaybackNotificationListener`); new strings confirmed (`announce_events`, `pause_on_notification`, `weekly_spoken_summary` in dex; `anniversary_month_one`, `anniversary_year_one`, `announce_timer_started`, `app_volume` in resources)
+- v1.8 APK (previous): `~/workspace/musica-mmc/apk-1.8/app-foss-release.apk`, 27,248,503 bytes
   - MD5 `05ffd49a1c5ad9a6a0e82da68780208f`, SHA-256 `84d84adf6df630d185f0bfbc65e1477e8b14870f69dbc03fc6c4af8c42a6406e`
   - package `com.diego.mmc`, versionCode `9`, versionName `1.8+57c982f` (base 1.8 + build-commit suffix, upstream convention; commit 57c982f), label "M Music", compileSdk 37, targetSdk 36
   - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.7)
@@ -49,6 +54,63 @@
     (settings.gradle.kts); no network downloads needed for the build itself.
   - NOTE: the Gradle client runs as root, so its user home is /root/.gradle (not
     /home/hatch/.gradle). Daemon logs live in /root/.gradle/daemon/9.7.0/.
+
+## v1.9 — Segundo grupo de funciones de Mili Music + huella (commits baf6bb1, b92cf23, cebca0f, 8c7e1bf, 2aa1dc5, de381d9, 0ec8aa3; run 46511048524 ✅ ~7m)
+
+Diego pidió el 2026-11-30 13:49 CST la huella para bloquear la aplicación, y después (14:12, 14:34, 14:35, 14:41 CST) la descarga en lote de listas, la descarga de álbum completo visible, "Mis archivos" (v2.0) y más funciones del inventario. Full analysis: `~/workspace/musica-mmc/FUNCIONES-FALTANTES-v18.md`. Mili Music's code is closed — everything below is reimplemented from scratch, Mili Music used only as the reference for WHAT each function does.
+
+### What was added (16 items)
+
+**Huella (lo primero que pidió Diego):**
+- **#147 Bloquear la aplicación (huella o PIN)** — nuevo `utils/BiometricAuth.kt` (BiometricPrompt con huella; PIN del teléfono vía KeyguardManager como alternativa; helpers `rememberBiometricAuth()`, `runWithAuth()`), `ui/screens/settings/AppLock.kt` (`AppLockGate` + `AppLockScreen`: fondo negro, texto blanco, icono de candado, lanza el prompt al abrir, botón "Desbloquear" para reintentar; se vuelve a bloquear al salir de la app con ON_PAUSE; no se vuelve a pedir si el bloqueo se activó en esta misma sesión), `MainActivity` envuelve `MetrolistApp` con `AppLockGate`. Interruptor en Ajustes → Privacidad → Seguridad (comprueba `canAuthenticate()` antes; si no hay huella ni bloqueo de pantalla configurado muestra el diálogo `app_lock_no_biometric`). Apagado por defecto.
+- **#64 Pedir la huella para descargar audio** — interruptor en Ajustes del reproductor (apagado por defecto); los 4 puntos de exportación de audio como archivo (SongMenu, PlayerMenu, AlbumMenu, PlaylistMenu) pasan por `runWithAuth`: si está activo pide la huella antes de exportar, si no exporta directo; si se cancela la huella muestra el aviso `fingerprint_cancelled`.
+
+**Segundo grupo (del inventario):**
+- **#24 Listas inteligentes con palabras normales** — botón "Lista inteligente" en Biblioteca → Listas; `LibraryPlaylistsViewModel.createSmartPlaylist(description, onResult)` + `parseSmartPlaylistDescription` / `SmartPlaylistRule` en `viewmodels/LibraryViewModels.kt`: entiende número (por defecto 25, máx 200), favoritas, más escuchadas, recientes, sin reproducir, descargadas, cortas (<3 min), largas (>5 min), "de <artista>" y palabras libres contra título/artista (normalizado). Crea lista local (sin sincronizar con YouTube).
+- **#19 Búsqueda avanzada en la biblioteca** — botón de filtros en Biblioteca → Canciones (`AdvancedSearchDialog`: artista, año, duración corta/larga, favoritas, descargadas, sin reproducir); el icono se tiñe con el color primario cuando hay filtros activos.
+- **#53 Escuchar sin conexión programado** — `utils/BackgroundWork.kt`: `OfflineListeningWorker` (WorkManager diario, solo Wi-Fi `NetworkType.UNMETERED`, las 20 más escuchadas por `totalPlayTime`); interruptor en Ajustes del reproductor.
+- **#82 Exportar ecualizadores** — `EQViewModel.exportProfilesJson()` / `importProfilesJson()` (kotlinx.serialization, mismo formato que la lista guardada en SharedPreferences `nanosonic_eq_profiles`); menú + en la pantalla del ecualizador: exportar a `ecualizador-perfiles.json` (SAF CreateDocument) e importar (GetContent `application/json`); al importar se mezclan con los que ya hay.
+- **#73 Respaldo automático** — `utils/BackupWriter.kt` extraído del respaldo manual (ajustes + alias de artistas + base de datos + WAL/SHM, mismo zip); `AutoBackupWorker` escribe a diario en `filesDir/auto-backups/` como `respaldo-<fecha ISO>.zip` y guarda los últimos 5; interruptor en Respaldo y restauración; el respaldo manual ahora delega en `BackupWriter`.
+- **#143 Modo de baja visión** — interruptor en Apariencia; `MainActivity`: letra mínima del 130% y negro puro con tema oscuro (derivado, no toca los ajustes guardados del usuario).
+- **#144 Modo para daltonismo** — interruptor en Apariencia; `MainActivity`: color del tema forzado a azul seguro Okabe-Ito `0xFF0072B2`, sin extracción dinámica de color de la carátula mientras está activo.
+
+**Pedidos de Diego durante la construcción:**
+- **Descarga en lote de listas (NUEVA, fuera del inventario de 162)** — `playback/PlaylistBatchDownloader.kt` (ámbito IO propio con SupervisorJob, para que el lote largo no se corte al salir de Biblioteca; bandera `isRunning` que rechaza un segundo lote; la lista tocada va primera y después todas las demás guardadas en orden de creación; cada canción se descarga una sola vez por lote aunque esté en varias listas; aviso por lista con su nombre —el lector lo anuncia— y resumen final). Se conecta en la acción "Descargar audio como archivos" del menú de lista (después de la comprobación de huella #64): si `DownloadAllPlaylistsKey` está activo arranca el lote en vez de la lista sola. Interruptor "Descargar todas las listas" en Ajustes del reproductor, **ACTIVADO por defecto como lo pidió Diego**. Limitación: si se vuelve a lanzar el lote otro día, las canciones se vuelven a descargar (el teléfono guarda otra copia); saltar las ya guardadas y seguir con la app cerrada (WorkManager) quedan para v2.0.
+- **Descarga de álbum completo VISIBLE** — la descarga de TODO el álbum SÍ existía en v1.8 (menú del álbum: "Descargar" + "Descargar audio como archivos" con forEach de todas las canciones), pero el botón que abre ese menú tenía `contentDescription = null` y Diego no lo encontraba. En v1.9: ese botón se rotuló "Menú del álbum", el de Me gusta "Me gusta"/"Quitar me gusta", y hay un botón directo y grande "Descargar álbum completo" en la pantalla del álbum (descarga todas las canciones de una vez para escuchar sin internet; si ya está descargado quita la descarga; si está descargando la cancela; la etiqueta cambia según el estado, usando el `downloadState` que ya se calculaba pero no se mostraba). Verificado en código: tanto "Descargar" como "Descargar audio como archivos" encolan TODAS las canciones del álbum. También se rotularon los botones de menú y Me gusta sin nombre en las pantallas de lista (local y en línea).
+
+**Tercer grupo (Diego 2026-11-30 14:41 CST: "revisa qué otras funciones hay en mili music"):**
+- **#98 Anunciar por voz lo que pasa** — el asistente dice "Reproduciendo" / "En pausa" (`MusicService.onIsPlayingChanged`), cuando empieza una descarga y cuántas faltan y cuando terminan todas (colección de `downloadUtil.downloads`: solo anuncia el cambio de sesión 0→N y N→0, no cada canción), y cuando se activa, se cancela o termina el temporizador (`SleepTimer.TimerEvent` → callback `onTimerEvent` en `MusicService`). Interruptor propio en Ajustes del reproductor → Asistente de voz (apagado por defecto; mismo motor TTS y voces que el anuncio de la canción). Sin dobles: no se dice "Reproduciendo" justo después del título de la canción (menos de 3 s, cubre el fundido entre canciones) y el fin del temporizador suprime el "En pausa" que vendría después.
+- **#83 Volumen propio de la aplicación** — YA EXISTÍA (`playerVolume` → `player.volume`, deslizador en el menú del reproductor, independiente del volumen del sistema). En v1.9 el deslizador (`ui/component/VolumeSlider.kt`) tiene nombre para el lector de pantalla ("Volumen de la aplicación").
+- **#125 Resumen semanal** — botón "Escuchar resumen de la semana" en Estadísticas junto al resumen del día (#124): cuenta los últimos 7 días (hoy incluido) con la misma consulta del resumen diario.
+- **#130 Aniversarios de la aplicación** — al abrir la app, si hoy es el día del mes de la primera instalación y ha pasado al menos un mes, felicita por voz ("¡Hoy M Music cumple N meses/años contigo!") y deja una notificación (canal nuevo "anniversaries" en `App.kt`), solo una vez al día (fecha guardada en `LastAnniversaryCelebratedKey`). Si se instaló un día 31, en los meses cortos no hay aniversario ese mes.
+- **#15 Pausa cuando llega algo** — nuevo `playback/PlaybackNotificationListener.kt` (`NotificationListenerService`): cuando llega una notificación o nota de voz y el ajuste está activo, pausa el reproductor (`NotificationPauseController.player`, puesto por `MusicService` al arrancar y limpiado al apagar; la pausa se hace en el hilo principal). Las notificaciones de la propia M Music no pausan. No se reanuda sola. Interruptor en Ajustes del reproductor → Varios (apagado por defecto); necesita permiso de acceso a notificaciones: al activar sin permiso abre la pantalla del sistema (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`) y avisa con un mensaje. Servicio declarado en el manifiesto con `BIND_NOTIFICATION_LISTENER_SERVICE`.
+
+**Dependencias nuevas:** `androidx.biometric:biometric:1.1.0`, `androidx.work:work-runtime-ktx:2.9.0` (en `gradle/libs.versions.toml` + `app/build.gradle.kts`); permiso `USE_BIOMETRIC` en el manifiesto. Claves nuevas en `constants/PreferenceKeys.kt`: `AppLockKey`, `RequireFingerprintForDownloadKey`, `LowVisionModeKey`, `ColorBlindModeKey`, `AutoBackupKey`, `OfflineListeningKey`, `AnnounceEventsKey`, `PauseOnNotificationKey`, `LastAnniversaryCelebratedKey`. Strings nuevos EN + ES (26).
+- Version: versionCode 9 → 10, versionName "1.8" → "1.9" in `app/build.gradle.kts` (the `+0ec8aa3` suffix is the build-commit, upstream convention).
+- Build: GitHub Actions run 46511048524 ✅ GREEN (~7m). Fallos previos en el camino: run 46503707542 (strings inexistentes + `normalizeForSearch` como función global), run 46504770683 (mismo código sin arreglar), run 46506512881 (`normalizeForSearch` en `LibraryViewModels` + `download(it.song)` con `SongEntity` en vez de `Song`), run 46508364621 ✅ GREEN (álbum, commit 2aa1dc5), run 46510215930 ❌ (SleepTimer: la lambda final iba al último parámetro `onTimerEvent` y chocaba con el argumento nombrado — se pasó a dos argumentos nombrados, commit 0ec8aa3). Key and secrets NOT touched. No GitHub release created for M-Music, nothing uploaded to Drive, nothing delivered to Diego — delivery is the parent's job.
+- APK verified: `apk-1.9/app-foss-release.apk`, 27,522,365 bytes, MD5 `b2b3f17333fdbcdf4c5d0daa2617c8be`, SHA-256 `3e33b3173f3430e8a4a1c603afd6b1cc8fdce97922879a8b73070ca648131792`, package `com.diego.mmc`, versionCode 10, versionName `1.9+0ec8aa3`, label "M Music", compileSdk 37, same cert, apksigner verify exit 0; new class + strings confirmed in the APK.
+
+### Deferred in v1.9 (with reason — see FUNCIONES-FALTANTES-v18.md)
+- #146 borrowed mode — DEFER (overlaps app lock #147; hiding personal content needs deep UI gating).
+- #74 Drive backup — DEFER (no Drive API integration; the auto-backup zip can be uploaded manually).
+- #75 PIN backup — DEFER (no safe place to store an in-app PIN; app lock #147 covers the same need).
+- #127 new-release alerts — DEFERRED to v1.10 FIRST (needs artist-release polling infrastructure: fetch each followed artist's latest releases via innertubex, store the known-release set, daily worker + notifications).
+- #145 seasonal icons — DEFERRED to v1.10 (needs seasonal icon artwork; the current launcher icon is a fixed raster PNG).
+- #45 upload own songs — CLOSED by Diego's decision (2026-11-30 14:35 CST): replaced by "Mis archivos", FIRST in v2.0. Do not retry #45.
+- #89 karaoke — BLOCKED (needs a heavy on-device voice-separation model / service).
+- #62 multi-part download — not attempted; #9 DJ, #84–#93 audio effects, #79/#80 EQ per device, #99/#100 voice orders and assistant without opening the app, #101–#109 routines/places/time capsules, #118–#123 notifications/remote control, #23 mood radio, #148–#156 health, #160 light mode — all in v1.10 per Diego's decision (2026-11-30 14:50 CST: all 9 remaining groups in the SAME version, v1.10, first the five groups then the other four). See FUNCIONES-FALTANTES-v18.md, section v1.10.
+
+### Still UNVERIFIED (needs Diego's phone)
+- App lock: fingerprint prompt on open, PIN fallback, re-lock on leaving the app, settings kept after update; fingerprint-for-download prompt on all 4 export points.
+- Smart playlists: the plain-words parser creates the right lists; advanced search filters work; scheduled offline listening downloads the top 20 over Wi-Fi; EQ export/import round-trip; auto-backup zip appears daily and keeps the last 5; low-vision and colour-blind modes apply.
+- Batch download: tapping download on ONE list downloads all saved lists in order, each song once, with per-list announcements; the toggle turns the automatic batch off.
+- Album: "Menú del álbum" is announced, "Descargar álbum completo" downloads all songs at once.
+- #98: "Reproduciendo"/"En pausa" spoken at the right moments (and NOT right after a song title); download session start/end spoken with counts; timer start/cancel/finish spoken.
+- #15: music pauses when a notification arrives (after granting notification access); resumes only manually.
+- #130: congratulation spoken + notification on the monthly anniversary day (first one: 30 Dec 2026, one month after the first install on 30 Nov 2026 — only if Diego installed v1.0 that day; the date comes from the phone's first-install time).
+- #125: weekly summary speaks the last 7 days' counts.
+- #83: the volume slider is announced as "Volumen de la aplicación" and changes only the app's volume.
+- Install over v1.8 keeps settings and lists (DB 38→39 migration was validated in v1.8; no DB change in v1.9).
 
 ## v1.1 — Updater fix (commit ca54426, run 12 ✅ 9m29s)
 
