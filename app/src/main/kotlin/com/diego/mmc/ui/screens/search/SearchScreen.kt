@@ -8,6 +8,8 @@ package com.diego.mmc.ui.screens.search
 import android.content.Context
 import android.util.Log
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.asPaddingValues
@@ -50,6 +52,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -75,6 +79,7 @@ import com.diego.mmc.utils.SearchRoutes
 import com.diego.mmc.utils.rememberEnumPreference
 import com.diego.mmc.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,12 +107,35 @@ fun SearchScreen(
     // not enough: it can be null / not ready yet, and show() is a no-op when
     // the field has no input connection, so fall back to InputMethodManager
     // posted on the view, which runs after the IME connection is ready.
+    // Also make sure the view itself has focus first: with a screen reader
+    // active the IME will not open for a view that never took focus.
     fun showKeyboard() {
+        view.requestFocus()
         keyboardController?.show()
         view.postDelayed({
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
             imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
         }, 150)
+        // Second attempt, in case the first one raced the IME connection.
+        view.postDelayed({
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+        }, 400)
+    }
+
+    // Interaction source for the search field: a screen reader's double-tap
+    // performs a click (press) on the field, but that press does not always
+    // give the field input focus (and without focus the keyboard never
+    // opens). So on every press, explicitly request focus and show the
+    // keyboard, instead of relying on the default tap-to-focus behaviour.
+    val searchFieldInteractionSource = remember { MutableInteractionSource() }
+    LaunchedEffect(searchFieldInteractionSource) {
+        searchFieldInteractionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press) {
+                focusRequester.requestFocus()
+                showKeyboard()
+            }
+        }
     }
 
     val scrollToTopCount by savedStateHandle.getStateFlow("scrollToTopCount", 0).collectAsStateWithLifecycle(initialValue = 0)
@@ -124,7 +152,12 @@ fun SearchScreen(
         repeat(10) {
             kotlinx.coroutines.delay(120)
             focusRequester.requestFocus()
-            if (isSearchFieldFocused) return@LaunchedEffect
+            if (isSearchFieldFocused) {
+                // Focus landed (onFocusChanged also shows the keyboard,
+                // but call it explicitly too in case that handler missed).
+                showKeyboard()
+                return@LaunchedEffect
+            }
         }
         Log.w("SearchScreen", "Search field never gained focus after 10 attempts")
     }
@@ -211,10 +244,23 @@ fun SearchScreen(
                         BasicTextField(
                             value = query,
                             onValueChange = { query = it },
+                            interactionSource = searchFieldInteractionSource,
                             modifier =
                                 Modifier
                                     .weight(1f)
                                     .focusRequester(focusRequester)
+                                    // Label the field for screen readers: without this
+                                    // it is announced as a bare "edit box" and a blind
+                                    // user cannot tell it is the search field.
+                                    .semantics {
+                                        contentDescription =
+                                            stringResource(
+                                                when (searchSource) {
+                                                    SearchSource.LOCAL -> R.string.search_library
+                                                    SearchSource.ONLINE -> R.string.search_yt_music
+                                                },
+                                            )
+                                    }
                                     // Show the keyboard whenever the field gains focus,
                                     // however focus got there: the auto-request on entry
                                     // or the user tapping the field (including a
@@ -269,7 +315,7 @@ fun SearchScreen(
                                 IconButton(onClick = { query = TextFieldValue("") }) {
                                     Icon(
                                         painter = painterResource(R.drawable.close),
-                                        contentDescription = null,
+                                        contentDescription = stringResource(R.string.clear_search),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
@@ -292,7 +338,14 @@ fun SearchScreen(
                                                 SearchSource.ONLINE -> R.drawable.language
                                             },
                                         ),
-                                    contentDescription = null,
+                                    contentDescription =
+                                        stringResource(
+                                            when (searchSource) {
+                                                // Tapping switches to the other source.
+                                                SearchSource.LOCAL -> R.string.search_yt_music
+                                                SearchSource.ONLINE -> R.string.search_library
+                                            },
+                                        ),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                 )
                             }

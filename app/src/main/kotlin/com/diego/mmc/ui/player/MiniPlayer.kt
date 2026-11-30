@@ -514,6 +514,13 @@ private fun NewMiniPlayerPlayButton(
     val effectiveIsPlaying = if (isCasting) castIsPlaying else isPlaying
     val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
     val isMuted by playerConnection.isMuted.collectAsStateWithLifecycle()
+    val playPauseContentDescription =
+        when {
+            isListenTogetherGuest -> if (isMuted) stringResource(R.string.unmute) else stringResource(R.string.mute)
+            playbackState == Player.STATE_ENDED -> stringResource(R.string.play)
+            effectiveIsPlaying -> stringResource(R.string.pause)
+            else -> stringResource(R.string.play)
+        }
 
     val trackColor = outlineColor.copy(alpha = 0.2f)
     val strokeWidth = 3.dp
@@ -578,13 +585,7 @@ private fun NewMiniPlayerPlayButton(
                         }
                     }
                     .semantics {
-                        contentDescription =
-                            when {
-                                isListenTogetherGuest -> if (isMuted) stringResource(R.string.unmute) else stringResource(R.string.mute)
-                                playbackState == Player.STATE_ENDED -> stringResource(R.string.play)
-                                effectiveIsPlaying -> stringResource(R.string.pause)
-                                else -> stringResource(R.string.play)
-                            }
+                        contentDescription = playPauseContentDescription
                     },
         ) {
             mediaMetadata?.let { metadata ->
