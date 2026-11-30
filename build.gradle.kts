@@ -6,10 +6,6 @@ plugins {
 
 buildscript {
     repositories {
-        // Local repo only in the sandbox (see settings.gradle.kts).
-        if (file("local-repo").exists()) {
-            maven { url = uri(file("local-repo")) }
-        }
         google()
         mavenCentral()
         maven { setUrl("https://jitpack.io") }

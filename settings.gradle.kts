@@ -2,18 +2,8 @@
 
 val useMavenLocalInnerTubeX = providers.gradleProperty("useMavenLocalInnerTubeX").isPresent
 
-// Local repo (populated by tools/resolve-deps.py via curl) exists ONLY in
-// the sandbox, where Java TCP is blocked so Gradle cannot download
-// anything. On GitHub Actions (and anywhere online) it does not exist and
-// is skipped, so dependencies resolve from the remote repos.
-val localRepoDir = file("local-repo")
-val hasLocalRepo = localRepoDir.exists()
-
 pluginManagement {
     repositories {
-        if (hasLocalRepo) {
-            maven { url = uri(localRepoDir) }
-        }
         mavenLocal()
         google()
         mavenCentral()
@@ -25,16 +15,12 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 
     repositories {
-        if (hasLocalRepo) {
-            maven { url = uri(localRepoDir) }
-        }
-        // innertubex modules: from the local repo when it exists (sandbox),
-        // otherwise from JitPack (upstream behaviour, works on GitHub Actions).
+        // innertubex modules come from JitPack (upstream behaviour).
+        // (A sandbox-only local Maven repo was removed: it does not exist
+        // on GitHub Actions and broke the build there, and settings-script
+        // top-level vals are not visible inside these blocks.)
         exclusiveContent {
-            forRepositories {
-                if (hasLocalRepo) {
-                    maven { url = uri(localRepoDir) }
-                }
+            forRepository {
                 maven { url = uri("https://jitpack.io") }
             }
             filter {
