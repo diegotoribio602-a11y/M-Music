@@ -1,12 +1,13 @@
 # BUILD LOG — M Music 1.0 (fork of Metrolist v13.7.0)
 
-## Status: ✅ v1.2 APK BUILT & VERIFIED — 2026-11-30 ~14:40 UTC (run 13, 46439922700)
+## Status: ✅ v1.3 APK BUILT & VERIFIED — 2026-11-30 ~15:51 UTC (run 14, 46455003828)
 
-- v1.2 APK: `~/workspace/musica-mmc/apk-1.2/app-foss-release.apk`, 27,182,287 bytes
-  - MD5 `e012dede7345b913ab234ba4fb2019fc`, SHA-256 `141bd0dc8b871260bb03f6b1720a29b75cc762d1238fb92b02a841fd306e50c4`
-  - package `com.diego.mmc`, versionCode `3`, versionName `1.2+9f7297f` (base 1.2 + build-commit suffix, upstream convention; commit 9f7297f), label "M Music", compileSdk 37, targetSdk 36
-  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.1)
+- v1.3 APK: `~/workspace/musica-mmc/apk-1.3/app-foss-release.apk`, 27,184,139 bytes
+  - MD5 `29b2d9ac12ca0176fcb2f9f6d349c583`, SHA-256 `da991931d36f2c2905a88cd9e89c55490d36064031bf83a2b5abc1d9f9d170b6`
+  - package `com.diego.mmc`, versionCode `4`, versionName `1.3+4c057ec` (base 1.3 + build-commit suffix, upstream convention; commit 4c057ec), label "M Music", compileSdk 37, targetSdk 36
+  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.2)
   - apksigner verify: exit 0
+- v1.2 APK (previous): `~/workspace/musica-mmc/apk-1.2/app-foss-release.apk`, 27,182,287 bytes, MD5 `e012dede7345b913ab234ba4fb2019fc`, versionCode `3`, versionName `1.2+9f7297f`, same key, apksigner verify exit 0 (run 13, 46439922700, 7m42s).
 - v1.1 APK (previous): `~/workspace/musica-mmc/apk-1.1/app-foss-release.apk`, 27,182,283 bytes, MD5 `10a9abcce93c84bc96f081dfeb4c2fab`, versionCode `2`, versionName `1.1+ca54426`, same key, apksigner verify exit 0 (run 12, 46432008334, 9m29s).
 - v1.0 APK (previous): `~/workspace/musica-mmc/apk-1.0/app-foss-release.apk`, 27,188,435 bytes, MD5 `cc765398e652720665f89a6558dd1036`, versionCode `1`, versionName `1.0+982547c`, same key, apksigner verify exit 0 (run 11, 46424125437, 7m22s).
 - NO GitHub release created for M-Music (per instruction); the parent verifies and delivers.
@@ -63,6 +64,36 @@
 1. **Phone-side diagnosis first (required before any code fix):** capture what `YouTube.library("FEmusic_liked_playlists")` actually returns on Diego's phone — HTTP status (401/403 vs 200-empty) and whether the response contains playlist renderers. Also check: (a) does search work in M Music 1.0? (search = anonymous browse; if it works, browse itself is fine and the failure is auth-specific); (b) is the stored cookie complete (contains SAPISID and `__Secure-3PAPISID`)? These three checks pin the cause.
 2. **Fix candidates:** (a) Upgrade innertubex v0.5.2 → v0.13.2 (latest stable) — the proper fix, brings 3 months of session/auth hardening and a current WEB_REMIX client; effort HIGH (v0.13.x restructured the extraction layer — KMP, new `executeRequest`/`postBounded` internals — the `innertube` wrapper may need API fixes + full regression build). (b) Try a different client for library calls (e.g. ANDROID or TVHTML5_SIMPLY instead of WEB_REMIX) in `YouTube.library()`/`libraryContinuation()` — small change, quick to test on the phone. (c) Wire a PO-token provider into browse (innertubex `browse` accepts a `PoTokenBinding`; the app would need a visitor-bound token for browse) — significant work, and unproven that browse needs it. (d) Regardless of root cause: surface sync failures to the user (visible message instead of silent Timber) and do not stamp `LastFullSyncKey` when a sync fails (today `tryAutoSync` stamps the time when enqueueing, so a failed sync still blocks retry for 30 min).
 3. **NOT done in v1.1:** no speculative sync change was bundled — the v1.1 APK (updater fix) is already built and verified; an unproven sync change could break a good build. The sync fix belongs to v1.2 once the phone diagnosis pins the cause.
+
+## v1.3 — Player controls labelled for screen readers + search keyboard, round 2 (commits b7ef2c2, 42451ff, 4c057ec; run 14 ✅ 6m56s)
+
+**Bug 1 — playback controls have no labels (Diego, 2026-11-30 09:08 CST, on v1.2/v1.1):** while playing music, the previous / next / pause / play buttons do NOT appear to him (screen reader) or, if present, have NO label. Critical accessibility bug. In Mili Music those buttons DO have labels — match them.
+
+**Root cause (verified in code):** `MiniPlayer.kt` and `Player.kt` set `contentDescription = null` on the playback control icons. `ResizableIconButton` (used for repeat / skip / like in the second player layout) hardcoded `contentDescription = null` inside its `Image` and took no label parameter at all, so those buttons could not be labelled from the call site. The play/pause button in the full Player already had labels (`R.string.pause` / `R.string.play`) — the skips and the MiniPlayer play/pause did not. Also missing in Spanish: `R.string.pause` had NO es translation (fell back to English "Pause").
+
+**Changes — labels (commits b7ef2c2):**
+- `ui/component/IconButton.kt`: `ResizableIconButton` gains a `contentDescription: String? = null` parameter, passed to its `Image` (was hardcoded `null`). Default null so other callers are unaffected.
+- `ui/player/MiniPlayer.kt`: skip_next → `R.string.next`; `LegacyPlayPauseButton` icon → dynamic label (mute/unmute for Listen-Together guest, play for ended, pause/play otherwise); thumbnail play/pause button → `semantics { contentDescription = ... }` on the clickable Box (dynamic, same logic) so it is labelled in every state, including while playing when the overlay icon is hidden; like → `R.string.like`; subscribe → dynamic `subscribe`/`subscribed`.
+- `ui/player/Player.kt` (both layouts): skip_previous → `R.string.previous`, skip_next → `R.string.next`, play/pause (second layout) → dynamic label, repeat → new `R.string.repeat`, like → `R.string.like`, share → `R.string.share`, fullscreen → new `R.string.fullscreen`, more → `R.string.more_options`. The main-layout play/pause already had labels (unchanged).
+- New strings: `pause` = "Pausa" in `values-es/strings.xml` (was missing); `repeat` = "Repeat"/"Repetir"; `fullscreen` = "Fullscreen"/"Pantalla completa".
+- Decorative icons deliberately left `null`: album-art `AsyncImage`s, the swipe indicator, the dialog icon (dialog has a title), the small app icon, the info badge.
+- Version bump: versionCode `3` → `4`, versionName `1.2` → `1.3`; workflow artifact renamed `M-Music-1.2` → `M-Music-1.3`.
+
+**Bug 2 — search keyboard STILL does not open (Diego, 2026-11-30 09:10 CST, CONFIRMED on v1.2 installed over v1.1):** the v1.2 fix (onFocusChanged + InputMethodManager + retries) did NOT work on his phone — the keyboard never opens, he cannot search anything.
+
+**Investigation (what the v1.2 fix missed):**
+- (a) Label: the search `BasicTextField` had NO semantic label — announced as a bare "edit box", so a blind user cannot tell it is the search field. The placeholder text is visual only, not a semantic label.
+- (b) Focus on tap: the v1.2 fix relied on the field's default tap-to-focus plus `onFocusChanged`. A screen reader's double-tap performs a click, but that click does not always give the field input focus — and without input focus `keyboardController.show()` and `showSoftInput()` are both no-ops. Nothing forced focus on press.
+- (c) Which screen: only ONE search entry point exists (bottom-nav Search tab → `SearchScreen`, route `search_input`); `OnlineSearchScreen`/`LocalSearchScreen` have no text field of their own. The v1.2 fix was on the right screen.
+- (d) IME blocked: `AndroidManifest` has `windowSoftInputMode="adjustResize"` (standard, does not block). No window flag blocks the IME. The failure is at the focus step, not the IME step.
+- Most probable root cause: the field never gains input focus on Diego's phone (tap does not focus it), so every keyboard-show attempt is a no-op. The v1.2 retry loop only helped if focus eventually landed; it never did.
+
+**Changes — search (commits 42451ff, 4c057ec):**
+- `ui/screens/search/SearchScreen.kt`: the field now has a semantic label (`semantics { contentDescription = searchHint }`, "Buscar en YouTube Music" / "Buscar en la biblioteca") so the screen reader announces what it is; the field gets an `interactionSource` and a `LaunchedEffect` that collects `PressInteraction.Press` — on EVERY press (including a screen-reader double-tap) it explicitly calls `focusRequester.requestFocus()` + `showKeyboard()`, instead of relying on default tap-to-focus; `showKeyboard()` now calls `view.requestFocus()` first and retries the IMM `showSoftInput(SHOW_IMPLICIT)` a second time at 400 ms; the entry retry loop also calls `showKeyboard()` explicitly once focus is confirmed; the clear (X) button is labelled `R.string.clear_search` and the search-source toggle is labelled with the source it switches to.
+- **Two build failures on the way (same lesson twice):** run 46447607795 (commit b7ef2c2) and run 46453371580 (commit 42451ff) both failed at `:app:compileFossReleaseKotlin` with "`@Composable invocations can only happen from the context of a @Composable function`" — `stringResource()` was called inside a `semantics{}` lambda (MiniPlayer.kt:583, then SearchScreen.kt:257), which is not a @Composable context. Fix (commits 42451ff and 4c057ec): hoist the label computation into @Composable scope (`val playPauseContentDescription`, `val searchHint`) and use the plain string inside `semantics{}`. Lesson: NEVER call `stringResource()` (or any @Composable) inside a `semantics{}` / `Modifier` lambda — compute the string first, then use the variable.
+- Run 14 (46455003828, push of 4c057ec) ✅ GREEN in 6m56s. APK downloaded to `apk-1.3/` and verified (see Status).
+
+**Still UNVERIFIED (needs Diego's phone):** that the previous/next/play/pause buttons are now announced with their labels by Jieshuo/Tiflo Voz (in MiniPlayer and in the full Player, both layouts); that entering Buscar now opens the keyboard and the field accepts typing with a screen reader active (the v1.2 fix did NOT work, so this v1.3 change must be confirmed on the phone — if it still fails, the next step is to get logcat / the exact focus behaviour from the phone, e.g. whether the field is announced and whether a double-tap moves accessibility focus to it); that tapping the field after dismissing the keyboard re-opens it; that the v1.3 install over v1.2 keeps settings (cert verified, not phone-installed); that the updater still offers nothing while the repo has no releases (v1.1 behaviour, unchanged).
 
 ## v1.2 — Search keyboard does not open (commit 9f7297f, run 13 ✅ ~9m)
 
