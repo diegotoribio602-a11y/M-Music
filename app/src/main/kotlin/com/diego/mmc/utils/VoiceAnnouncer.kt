@@ -6,6 +6,9 @@
 package com.diego.mmc.utils
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.diego.mmc.constants.AssistantTtsEngineKey
@@ -34,10 +37,27 @@ class VoiceAnnouncer(
 
     /**
      * Motores TTS instalados en el teléfono (para el selector de Ajustes).
+     * Se pregunta al PackageManager (sin crear un motor TTS) y se devuelve
+     * la misma información que TextToSpeech.getEngines(): el nombre es el
+     * paquete del motor y la etiqueta es el nombre que ve el usuario.
+     * Necesita el intent TTS_SERVICE en <queries> del manifiesto (API 30+).
      */
     fun availableEngines(): List<TextToSpeech.EngineInfo> =
         try {
-            TextToSpeech.getEngines()
+            val intent = Intent(TextToSpeech.Engine.ACTION_TTS_SERVICE)
+            val pm = context.packageManager
+            val services =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.queryIntentServices(intent, 0)
+                }
+            services.mapNotNull { resolve ->
+                val serviceInfo = resolve.serviceInfo ?: return@mapNotNull null
+                val label = resolve.loadLabel(pm)?.toString().orEmpty()
+                TextToSpeech.EngineInfo(serviceInfo.packageName, label, 0)
+            }
         } catch (e: Exception) {
             Timber.tag(TAG).w(e, "Could not list TTS engines")
             emptyList()

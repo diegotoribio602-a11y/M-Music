@@ -25,6 +25,10 @@
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
+        <!-- M Music v1.8 (#95): listar los motores TTS instalados (API 30+). -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <package android:name="com.google.android.projection.gearhead" />
     </queries>
     <application
