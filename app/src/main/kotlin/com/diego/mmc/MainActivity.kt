@@ -950,11 +950,28 @@ class MainActivity : FragmentActivity() {
                                 mediaItem: MediaItem?,
                                 reason: Int,
                             ) {
+                                // The user started new music: open the full
+                                // player automatically so its controls (title,
+                                // like, share, download, shuffle, repeat,
+                                // previous/next, play/pause) are in focus right
+                                // away, instead of leaving only the mini player.
                                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED &&
-                                    mediaItem != null &&
-                                    playerBottomSheetState.isDismissed
+                                    mediaItem != null
                                 ) {
-                                    playerBottomSheetState.collapseSoft()
+                                    playerBottomSheetState.expandSoft()
+                                }
+                            }
+
+                            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                                // Music started with no player visible at all
+                                // (e.g. resumed from the notification): open
+                                // it. When the sheet is only collapsed, the
+                                // mini player is already visible, so leave it
+                                // alone — otherwise the player would pop open
+                                // on every automatic track change while the
+                                // user is browsing.
+                                if (isPlaying && playerBottomSheetState.isDismissed) {
+                                    playerBottomSheetState.expandSoft()
                                 }
                             }
                         }

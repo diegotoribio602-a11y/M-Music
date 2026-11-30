@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -103,6 +104,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -125,6 +128,8 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Player.STATE_ENDED
+import androidx.media3.exoplayer.offline.Download
+import androidx.media3.exoplayer.offline.DownloadService
 import androidx.navigation.NavController
 import androidx.palette.graphics.Palette
 import com.diego.mmc.LocalNavController
@@ -163,6 +168,7 @@ import com.diego.mmc.extensions.togglePlayPause
 import com.diego.mmc.extensions.toggleRepeatMode
 import com.diego.mmc.listentogether.RoomRole
 import com.diego.mmc.models.MediaMetadata
+import com.diego.mmc.playback.ExoDownloadService
 import com.diego.mmc.ui.component.BottomSheet
 import com.diego.mmc.ui.component.BottomSheetState
 import com.diego.mmc.ui.component.LocalBottomSheetPageState
@@ -582,7 +588,8 @@ fun BottomSheetPlayer(
             }
         }
 
-    val download by LocalDownloadUtil.current
+    val downloadUtil = LocalDownloadUtil.current
+    val download by downloadUtil
         .getDownload(mediaMetadata?.id ?: "")
         .collectAsStateWithLifecycle(initialValue = null)
 
@@ -1259,6 +1266,72 @@ fun BottomSheetPlayer(
                                 }
                             }
                         }
+
+                        // Download button: the same three states as the player
+                        // menu, but always visible in the player so the current
+                        // song can be downloaded without opening a menu.
+                        // The "downloading" label is read here, in composable
+                        // scope — stringResource() cannot be called inside a
+                        // Modifier.semantics {} lambda.
+                        val downloadingLabel = stringResource(R.string.downloading)
+                        FilledIconButton(
+                            onClick = {
+                                when (download?.state) {
+                                    Download.STATE_COMPLETED,
+                                    Download.STATE_QUEUED,
+                                    Download.STATE_DOWNLOADING -> {
+                                        DownloadService.sendRemoveDownload(
+                                            context,
+                                            ExoDownloadService::class.java,
+                                            mediaMetadata.id,
+                                            false,
+                                        )
+                                    }
+
+                                    else -> downloadUtil.download(mediaMetadata)
+                                }
+                            },
+                            shape = favShape,
+                            colors =
+                                IconButtonDefaults.filledIconButtonColors(
+                                    containerColor = textButtonColor,
+                                    contentColor = iconButtonColor,
+                                ),
+                            modifier = Modifier.size(42.dp),
+                        ) {
+                            when (download?.state) {
+                                Download.STATE_COMPLETED -> {
+                                    Icon(
+                                        painter = painterResource(R.drawable.offline),
+                                        contentDescription = stringResource(R.string.remove_download),
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+
+                                Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(24.dp)
+                                                .semantics { contentDescription = downloadingLabel },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    }
+                                }
+
+                                else -> {
+                                    Icon(
+                                        painter = painterResource(R.drawable.download),
+                                        contentDescription = stringResource(R.string.action_download),
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 } else {
                     AnimatedContent(targetState = showInlineLyrics, label = "ShareButton") { showLyrics ->
@@ -1304,6 +1377,80 @@ fun BottomSheetPlayer(
                                 Icon(
                                     painter = painterResource(R.drawable.share),
                                     contentDescription = stringResource(R.string.share),
+                                    tint = iconButtonColor,
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.Center)
+                                            .size(24.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(12.dp))
+
+                    // Download button (old player design): same three states
+                    // as the player menu, always visible in the player.
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(textButtonColor)
+                                .clickable {
+                                    when (download?.state) {
+                                        Download.STATE_COMPLETED,
+                                        Download.STATE_QUEUED,
+                                        Download.STATE_DOWNLOADING -> {
+                                            DownloadService.sendRemoveDownload(
+                                                context,
+                                                ExoDownloadService::class.java,
+                                                mediaMetadata.id,
+                                                false,
+                                            )
+                                        }
+
+                                        else -> downloadUtil.download(mediaMetadata)
+                                    }
+                                },
+                    ) {
+                        // The "downloading" label is read here, in composable
+                        // scope — stringResource() cannot be called inside a
+                        // Modifier.semantics {} lambda.
+                        val downloadingLabel = stringResource(R.string.downloading)
+                        when (download?.state) {
+                            Download.STATE_COMPLETED -> {
+                                Icon(
+                                    painter = painterResource(R.drawable.offline),
+                                    contentDescription = stringResource(R.string.remove_download),
+                                    tint = iconButtonColor,
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.Center)
+                                            .size(24.dp),
+                                )
+                            }
+
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.Center)
+                                            .size(24.dp)
+                                            .semantics { contentDescription = downloadingLabel },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(24.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                            }
+
+                            else -> {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = stringResource(R.string.action_download),
                                     tint = iconButtonColor,
                                     modifier =
                                         Modifier
