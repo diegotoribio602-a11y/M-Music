@@ -41,7 +41,7 @@ plugins {
 
 android {
     namespace = "com.diego.mmc"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = applicationIdOverride ?: baseApplicationId
