@@ -23,10 +23,17 @@ jobs:
           java-version: "21"
           distribution: "temurin"
 
+      - name: Check preinstalled SDK platforms
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" 2>/dev/null || echo "no platforms dir"
+          SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
+          "$SDKMANAGER" --list_installed 2>/dev/null | grep -i "platforms;" || echo "no platforms installed"
+
       - name: Install SDK components
         run: |
           SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
-          "$SDKMANAGER" "platforms;android-36" "platforms;android-37" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0" "platform-tools"
           yes | "$SDKMANAGER" --licenses
 
       - name: Set up Gradle
