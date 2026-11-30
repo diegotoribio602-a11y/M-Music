@@ -1,12 +1,14 @@
 # BUILD LOG — M Music 1.0 (fork of Metrolist v13.7.0)
 
-## Status: ✅ v1.4 APK BUILT & VERIFIED — 2026-11-30 ~16:36 UTC (run 15, 46462079423)
+## Status: ✅ v1.5 APK BUILT & VERIFIED — 2026-11-30 ~17:06 UTC (run 16, 46467839625)
 
-- v1.4 APK: `~/workspace/musica-mmc/apk-1.4/app-foss-release.apk`, 27,191,879 bytes
-  - MD5 `d28e56b4ec430f1ee028c61d7904f809`, SHA-256 `3208fb5dc3a1936451fe65acdd78482801b795d91bf251f508a6ab705bef6c37`
-  - package `com.diego.mmc`, versionCode `5`, versionName `1.4+d6d4aa4` (base 1.4 + build-commit suffix, upstream convention; commit d6d4aa4), label "M Music", compileSdk 37, targetSdk 36
-  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.3)
-  - apksigner verify: exit 0
+- v1.5 APK: `~/workspace/musica-mmc/apk-1.5/app-foss-release.apk`, 27,191,879 bytes
+  - MD5 `bb42793c7855a50742ac8300092b86b2`, SHA-256 `274b95c592ba7714ff15c6088a856dfc6c6acc688dca55d7ec7aca70b61baa15`
+  - package `com.diego.mmc`, versionCode `6`, versionName `1.5+b810306` (base 1.5 + build-commit suffix, upstream convention; commit b810306), label "M Music", compileSdk 37, targetSdk 36
+  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.4)
+  - apksigner verify: exit 0; "Abrir teclado" string confirmed in APK via aapt2
+  - Note: byte size identical to v1.4 (27,191,879) is coincidence — MD5 differs and versionCode is 6; the build is from commit b810306 (run 16, 46467839625, ~9m).
+- v1.4 APK (previous): `~/workspace/musica-mmc/apk-1.4/app-foss-release.apk`, 27,191,879 bytes, MD5 `d28e56b4ec430f1ee028c61d7904f809`, versionCode `5`, versionName `1.4+d6d4aa4`, same key, apksigner verify exit 0 (run 15, 46462079423, ~9m).
 - v1.3 APK (previous): `~/workspace/musica-mmc/apk-1.3/app-foss-release.apk`, 27,184,139 bytes, MD5 `29b2d9ac12ca0176fcb2f9f6d349c583`, versionCode `4`, versionName `1.3+4c057ec`, same key, apksigner verify exit 0 (run 14, 46455003828, 6m56s).
 - v1.2 APK (previous): `~/workspace/musica-mmc/apk-1.2/app-foss-release.apk`, 27,182,287 bytes, MD5 `e012dede7345b913ab234ba4fb2019fc`, versionCode `3`, versionName `1.2+9f7297f`, same key, apksigner verify exit 0 (run 13, 46439922700, 7m42s).
 - v1.1 APK (previous): `~/workspace/musica-mmc/apk-1.1/app-foss-release.apk`, 27,182,283 bytes, MD5 `10a9abcce93c84bc96f081dfeb4c2fab`, versionCode `2`, versionName `1.1+ca54426`, same key, apksigner verify exit 0 (run 12, 46432008334, 9m29s).
@@ -65,6 +67,27 @@
 1. **Phone-side diagnosis first (required before any code fix):** capture what `YouTube.library("FEmusic_liked_playlists")` actually returns on Diego's phone — HTTP status (401/403 vs 200-empty) and whether the response contains playlist renderers. Also check: (a) does search work in M Music 1.0? (search = anonymous browse; if it works, browse itself is fine and the failure is auth-specific); (b) is the stored cookie complete (contains SAPISID and `__Secure-3PAPISID`)? These three checks pin the cause.
 2. **Fix candidates:** (a) Upgrade innertubex v0.5.2 → v0.13.2 (latest stable) — the proper fix, brings 3 months of session/auth hardening and a current WEB_REMIX client; effort HIGH (v0.13.x restructured the extraction layer — KMP, new `executeRequest`/`postBounded` internals — the `innertube` wrapper may need API fixes + full regression build). (b) Try a different client for library calls (e.g. ANDROID or TVHTML5_SIMPLY instead of WEB_REMIX) in `YouTube.library()`/`libraryContinuation()` — small change, quick to test on the phone. (c) Wire a PO-token provider into browse (innertubex `browse` accepts a `PoTokenBinding`; the app would need a visitor-bound token for browse) — significant work, and unproven that browse needs it. (d) Regardless of root cause: surface sync failures to the user (visible message instead of silent Timber) and do not stamp `LastFullSyncKey` when a sync fails (today `tryAutoSync` stamps the time when enqueueing, so a failed sync still blocks retry for 30 min).
 3. **NOT done in v1.1:** no speculative sync change was bundled — the v1.1 APK (updater fix) is already built and verified; an unproven sync change could break a good build. The sync fix belongs to v1.2 once the phone diagnosis pins the cause.
+
+## v1.5 — Bottom-nav never navigated for screen readers + search controls out of the TopAppBar (commit b810306; run 16 ✅ ~9m)
+
+**Diego's report (2026-11-30 10:53 CST, on v1.4 — recorded audio, 85 s):** he enters the app (v1.4 confirmed installed), goes to "Biblioteca", then "Buscar", taps it, and "no nos abre nada, no nos abre el teclado, no nada". Swiping afterwards, the reader announces "Inicio, Me gusta, Suscrito, Reproducir, [song + artist], Estadísticas, Historial, Inicio, Aleatorio, Identificar música..." — "ya es todo, no aparece ahí lo del teclado". The "Abrir teclado" button from v1.4 does NOT appear in the swipe traversal.
+
+**ROOT CAUSE (found in code, explains the audio exactly):** tapping "Buscar" in the bottom bar NEVER navigated at all for a screen-reader user — Diego stayed on the Home screen, which is why the swipe traversal announced Home items (Inicio, Me gusta, Suscrito, Reproducir, Estadísticas, Historial, Aleatorio, Identificar música). In `ui/component/AppNavigation.kt`, when `onSearchLongClick != null` (MainActivity always passes one — it opens music recognition), the Search item's `NavigationBarItem.onClick` was a NO-OP (`if (!isSearchItem && !isHomeHoldItem)`), and navigation only happened in a `LaunchedEffect` collecting `PressInteraction.Release`. A screen reader's double-tap performs an accessibility CLICK, which invokes `onClick` but emits NO `PressInteraction` — so neither path fired. Same bug for the Home item (`onHomeLongHold` → account dialog after a 15 s hold) and in `AppNavigationRail`. This is the SAME class of bug as the v1.3 search-field press handler (PressInteraction never fires for accessibility clicks) — v1.2/v1.3/v1.4 all "fixed" the keyboard while Diego never even reached the Search screen. The TopAppBar was NOT the cause (it is traversable), but the field + "Abrir teclado" button were cramped in its title row, so they were also moved (below) as a robustness measure.
+
+**Changes — navigation (commit b810306, `AppNavigation.kt`, both `AppNavigationBar` and `AppNavigationRail`):**
+- Per-item `longPressFired` flag (`remember { mutableStateOf(false) }`) shared by the PressInteraction collector and `onClick`.
+- `onClick` now ALWAYS calls `onItemClick(screen, currentIsSelected)` unless `longPressFired` is true (then it consumes/resets the flag and skips — so a long press does not also navigate).
+- The `PressInteraction.Release → onItemClick` call was REMOVED from the collector (long-press detection only now): touch short tap navigates once via `onClick`; touch long press fires the long-click action (recognition / account dialog) and the following `onClick` is suppressed by the flag. Behaviour for sighted touch users is unchanged; screen-reader double-tap now navigates.
+- No other items affected: ListenTogether/Library already navigated via `onClick` (no long-click handler), and the change keeps that path identical.
+
+**Changes — SearchScreen layout (commit b810306, `SearchScreen.kt`):**
+- The search field (Material3 `TextField`, unchanged behaviour: focusRequester, onFocusChanged → showKeyboard, SHOW_IMPLICIT → SHOW_FORCED escalation, logging) + clear button + source toggle moved OUT of the `TopAppBar` title into a Row at the top of the main content (first in swipe traversal order). The TopAppBar now shows only the title "Buscar" + back button.
+- The "Abrir teclado" fallback is now a BIG filled `Button` (full width, 56 dp high, 18 sp text) below the field row, in the content flow — not a small `TextButton` cramped in the TopAppBar. Same `openKeyboardExplicit()` action (focus + forced keyboard + Toast "No se pudo abrir el teclado" if it still fails after 800 ms).
+- Imports: added `Column`, `height`, `Button`, `dp`; removed unused `TextButton`.
+- Version bump: versionCode `5` → `6`, versionName `1.4` → `1.5`; workflow artifact renamed `M-Music-1.4` → `M-Music-1.5`.
+- Run 16 (46467839625, push of b810306) ✅ GREEN in ~9m (16:57:38Z → 17:06:37Z). APK downloaded to `apk-1.5/` and verified (see Status). v1.4 labels (114 buttons) and player buttons untouched — no regression expected in those areas.
+
+**Still UNVERIFIED (needs Diego's phone):** that tapping "Buscar" in the bottom bar now actually opens the Search screen (the reader should announce the search field and the big "Abrir teclado" button, NOT the Home items); that entering Buscar opens the keyboard and accepts typing with a screen reader active; that the big "Abrir teclado" button opens the keyboard when tapped; that v1.5 over v1.4 keeps settings (cert verified, not phone-installed); that the updater still offers nothing while the repo has no releases (unchanged). If search STILL fails in v1.5, the data needed from the phone is: (1) what the reader announces right after tapping "Buscar" (field + button, or still Home items?), (2) the logcat lines tagged `SearchScreen`, (3) which keyboard app Diego uses, (4) whether the LIBRARY search field opens the keyboard.
 
 ## v1.4 — Label ALL remaining buttons + search keyboard, round 3 (commit d6d4aa4; run 15 ✅ ~9m)
 
