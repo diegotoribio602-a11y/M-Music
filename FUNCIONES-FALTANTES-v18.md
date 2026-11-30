@@ -29,10 +29,11 @@ desde cero, usando Mili Music solo como referencia de QUÉ hace cada función.
 - #157 Podcasts — existe la pestaña Podcasts en la Biblioteca.
 - #28 Letras por sílabas para karaoke — existe (Better Lyrics, modo karaoke).
 
-## v1.8 — PRIMER GRUPO (en construcción)
+## v1.8 — PRIMER GRUPO (✅ ENTREGADO 2026-11-30, run 46494871572, APK en `apk-1.8/`)
 
 Prioridad: lo que Diego usa a diario (reproducir, descargar, biblioteca,
 listas, buscar, controles del reproductor, ajustes que toca a diario).
+Detalle de la entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.8.
 
 1. #36 Carpetas para las listas — crear carpetas, meter listas en ellas,
    verlas agrupadas en Biblioteca → Listas.

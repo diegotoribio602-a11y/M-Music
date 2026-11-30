@@ -1,8 +1,13 @@
 # BUILD LOG — M Music 1.0 (fork of Metrolist v13.7.0)
 
-## Status: ✅ v1.7 APK BUILT & VERIFIED — 2026-11-30 ~18:11 UTC (run 18, 46479242998)
+## Status: ✅ v1.8 APK BUILT & VERIFIED — 2026-11-30 ~19:35 UTC (run 46494871572)
 
-- v1.7 APK: `~/workspace/musica-mmc/apk-1.7/app-foss-release.apk`, 27,191,883 bytes
+- v1.8 APK: `~/workspace/musica-mmc/apk-1.8/app-foss-release.apk`, 27,248,503 bytes
+  - MD5 `05ffd49a1c5ad9a6a0e82da68780208f`, SHA-256 `84d84adf6df630d185f0bfbc65e1477e8b14870f69dbc03fc6c4af8c42a6406e`
+  - package `com.diego.mmc`, versionCode `9`, versionName `1.8+57c982f` (base 1.8 + build-commit suffix, upstream convention; commit 57c982f), label "M Music", compileSdk 37, targetSdk 36
+  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.7)
+  - apksigner verify: exit 0; new classes confirmed in dex (PlaylistFolderEntity, AudioFileExporter, VoiceAnnouncer, MemoriesScreen, MemoriesViewModel; `playlist_folder` table strings present)
+- v1.7 APK (previous): `~/workspace/musica-mmc/apk-1.7/app-foss-release.apk`, 27,191,883 bytes
   - MD5 `ceabfd1e36ae7ce6771f974671f65716`, SHA-256 `b8fa5a13324f47163c665d14ee0486d8f3cdd5ba82d7a5f36d95f9c1fde36c6a`
   - package `com.diego.mmc`, versionCode `8`, versionName `1.7+4306e6a` (base 1.7 + build-commit suffix, upstream convention; commit 4306e6a), label "M Music", compileSdk 37, targetSdk 36
   - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.6)
@@ -77,6 +82,47 @@
 1. **Phone-side diagnosis first (required before any code fix):** capture what `YouTube.library("FEmusic_liked_playlists")` actually returns on Diego's phone — HTTP status (401/403 vs 200-empty) and whether the response contains playlist renderers. Also check: (a) does search work in M Music 1.0? (search = anonymous browse; if it works, browse itself is fine and the failure is auth-specific); (b) is the stored cookie complete (contains SAPISID and `__Secure-3PAPISID`)? These three checks pin the cause.
 2. **Fix candidates:** (a) Upgrade innertubex v0.5.2 → v0.13.2 (latest stable) — the proper fix, brings 3 months of session/auth hardening and a current WEB_REMIX client; effort HIGH (v0.13.x restructured the extraction layer — KMP, new `executeRequest`/`postBounded` internals — the `innertube` wrapper may need API fixes + full regression build). (b) Try a different client for library calls (e.g. ANDROID or TVHTML5_SIMPLY instead of WEB_REMIX) in `YouTube.library()`/`libraryContinuation()` — small change, quick to test on the phone. (c) Wire a PO-token provider into browse (innertubex `browse` accepts a `PoTokenBinding`; the app would need a visitor-bound token for browse) — significant work, and unproven that browse needs it. (d) Regardless of root cause: surface sync failures to the user (visible message instead of silent Timber) and do not stamp `LastFullSyncKey` when a sync fails (today `tryAutoSync` stamps the time when enqueueing, so a failed sync still blocks retry for 30 min).
 3. **NOT done in v1.1:** no speculative sync change was bundled — the v1.1 APK (updater fix) is already built and verified; an unproven sync change could break a good build. The sync fix belongs to v1.2 once the phone diagnosis pins the cause.
+
+## v1.8 — First group of Mili Music functions reimplemented (commits 146b081 + 4 fix commits; run 46494871572 ✅ ~7m)
+
+Diego asked 2026-11-30 12:26 CST to review which Mili Music functions M Music lacks and implement them. Full analysis: `~/workspace/musica-mmc/FUNCIONES-FALTANTES-v18.md` (162-function inventory vs v1.7; several `[E]` functions already exist in Metrolist v13.7.0 and need nothing). Mili Music's code is closed — everything below is reimplemented from scratch, Mili Music used only as the reference for WHAT each function does.
+
+### What was added (15 functions)
+- **#36 Playlist folders** — new `playlist_folder` table (`PlaylistFolderEntity`, id `PF` + 8 random chars) + nullable `folderId` on `PlaylistEntity`; Room DB version 38 → 39 with `AutoMigration(38 → 39)` (validated at compile time by the green build). Biblioteca → Listas shows folders grouped under headers (name + count + Rename/Delete menu), "Sin carpeta" for ungrouped lists, "Nueva carpeta" button; PlaylistMenu has "Mover a carpeta" (EnumDialog, current folder pre-selected; user playlists only).
+- **#22 "Lo que escuchabas antes"** — new Recuerdos screen (route `memories`, entry row in Biblioteca): songs played on this same month-day in past years, from the on-device history (`Event`, `strftime('%m-%d', timestamp/1000, 'unixepoch')`, ordered by total play time). Tap plays the list from that song.
+- **#49 Detect duplicate songs** — same Recuerdos screen: songs with the same normalized title (LOWER(TRIM(title))) in the library, with a delete button (remove from library) and long-press menu.
+- **#58 / #60 / #61 / #63 Download audio as files** — new `playback/AudioFileExporter.kt`: resolves the stream with the same `playerResponseForPlayback` call DownloadUtil uses (format pref maps OPUS→HIGH quality, M4A→LOW, AUTO→user's audio quality), downloads via OkHttp with the stream headers, saves via MediaStore to `Music/M Music` (no storage permission needed on Android 10+), filename `Artist - Title.opus/.m4a`, **no recompression by design** (stream saved as-is). Single-song export from SongMenu and PlayerMenu; batch export from AlbumMenu and PlaylistMenu (sequential, with success-count toast). Format/quality picker in PlayerSettings (AUTO / Opus / M4A).
+- **#71 Unofficial-client warning** — info row in Cuenta/Ajustes de cuenta: M Music is an unofficial client; a secondary account is recommended.
+- **#72 Private session** — toggle in Ajustes de privacidad next to "Pausar historial": while on, `MusicService.onPlaybackStatsReady` skips the local `Event` insert AND the YouTube history registration.
+- **#142 Large text** — font-scale setting in Apariencia (100/115/130/150%, `FontScaleKey`); `MainActivity` multiplies it into `scaledDensity.fontScale`, so the whole app scales.
+- **#158 Share a song with a message** — SongMenu "Compartir con mensaje": editable multi-line `TextFieldDialog` prefilled with "Estoy escuchando %1$s de %2$s en M Music: %3$s", shared via ACTION_SEND.
+- **#94 / #95 / #97 Voice assistant** — new `utils/VoiceAnnouncer.kt` (Android TextToSpeech, es-MX with es fallback, rate/pitch from prefs, lazy init with 5 s timeout). `MusicService` announces the song that starts playing ("title, de artist") when enabled; PlayerSettings has the "Asistente de voz" group: announce toggle, TTS engine picker, rate (0.75/1/1.25), pitch (0.75/1/1.25), "Probar la voz" button. Engine list comes from PackageManager (`INTENT_ACTION_TTS_SERVICE` query + `<queries>` entry in the manifest — needed on API 30+), NOT from `TextToSpeech.getEngines()` (see build failures below).
+- **#124 Spoken daily summary** — button at the top of Estadísticas ("Escuchar resumen del día"): queries today's event count + play time and speaks "Hoy has escuchado N canciones durante M minutos." (or "Hoy aún no has escuchado música.").
+- Strings: 50 new strings in EN (`values/metrolist_strings.xml`) and ES (`values-es/metrolist_strings.xml`); no duplicates (895 EN / 893 ES).
+- Version: versionCode 8 → 9, versionName "1.7" → "1.8" in `app/build.gradle.kts` (the `+57c982f` suffix is the build-commit, upstream convention).
+- Build: GitHub Actions run 46494871572 ✅ GREEN (~7m, 19:35 UTC). Key and secrets NOT touched. No GitHub release created for M-Music, nothing uploaded to Drive, nothing delivered to Diego — delivery is the parent's job.
+- APK verified: `apk-1.8/app-foss-release.apk`, 27,248,503 bytes, MD5 `05ffd49a1c5ad9a6a0e82da68780208f`, SHA-256 `84d84adf6df630d185f0bfbc65e1477e8b14870f69dbc03fc6c4af8c42a6406e`, package `com.diego.mmc`, versionCode 9, versionName `1.8+57c982f`, label "M Music", compileSdk 37, same cert, apksigner verify exit 0; new classes confirmed in dex.
+
+### Still UNVERIFIED (needs Diego's phone)
+- Folders: create/rename/delete/move, grouping visible in Biblioteca → Listas; install over v1.7 keeps lists (DB 38→39 auto-migration runs on first launch — Room validated it at compile time, but only the phone proves the data survives).
+- Recuerdos: "Lo que escuchabas antes" shows real past songs; duplicates list finds real duplicates; delete removes from library.
+- Export: tapping "Descargar audio como archivo" saves a playable file in Música/M Music; Opus/M4A choice respected; batch export of a whole album/playlist completes.
+- Private session: while on, nothing is added to history/statistics.
+- Font scale: whole app text grows at 115/130/150%.
+- Voice assistant: the song is announced when it starts; engine picker lists the installed engines (Eloquence, Grifon, etc.); test voice speaks with the chosen rate/pitch.
+- Daily summary button speaks today's count and minutes.
+- Player auto-open after every song (v1.7) + download button (v1.6) still pending verdict.
+
+### Build failures on the way (4 failed runs, all fixed in code)
+- Run 46490996553: (a) extra `}` in SongMenu.kt after the share-message dialog closed the composable early (cascade of syntax errors); (b) AlbumMenu download group used `listOf(...)` with a nullable export item — changed to `listOfNotNull(...)`.
+- Run 46491759724: (a) StatsScreen used `Spacer`/`width` without imports; (b) `VoiceAnnouncer.availableEngines()` called `TextToSpeech.getEngines(context)` — no such static method; (c) `LibraryPlaylistsViewModel` folder methods used `database` inside member functions but the constructor param was not a property — changed to `private val database`.
+- Run 46492842767: `TextToSpeech.getEngines()` (no-arg) is an INSTANCE method, not static — proven with `javap` on android-36/android.jar. Rewrote `availableEngines()` to query PackageManager for TTS services instead (synchronous, no TTS init) and added the `TTS_SERVICE` intent to `<queries>` in the manifest (required on API 30+ or the query returns empty).
+- Run 46494140365: (a) the constant is `TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE`, not `ACTION_TTS_SERVICE`; (b) `TextToSpeech.EngineInfo` has only a no-arg constructor in the public API (the 3-arg one is @hide) — construct empty and set the public `name`/`label`/`icon` fields.
+- Lesson: verify Android TTS API shapes with `javap` against the local android.jar before assuming — `getEngines` and `EngineInfo` both differ from what memory suggests.
+
+### Still missing (next versions — full list in FUNCIONES-FALTANTES-v18.md)
+- v1.9 candidates: #24 smart playlists in plain words, #19 advanced library search, #53 scheduled offline listening, #82 EQ export, #73–#75 auto/Drive/PIN backup, #143 low-vision mode, #144 colour-blind mode, #146–#147 borrowed mode / app lock, #96–#100 assistant per-device voice, event announcements, voice commands, assistant without opening the app.
+- Cannot reimplement cleanly: #45 upload own songs (innertubex has no upload API — blocked unless another route appears); #89 karaoke/voice removal (needs a heavy on-device voice-separation AI model / Mili Music's own service); #159 "Apoyar al desarrollador" does NOT apply (Diego is now the developer); #9 DJ mode (needs on-device BPM analysis — hard); #15 pause on incoming notifications, #118–#121 read notifications aloud (need notification-access permission); #107–#108 places (need location); #62 multi-part download and #64 fingerprint-for-download deliberately NOT in v1.8 (single-stream download with whole-file retry; no biometric gate on your own music — add if Diego asks).
 
 ## v1.7 — Player auto-opens after EVERY song, including automatic track changes (commit 4306e6a; run 18 ✅ 12m6s)
 
