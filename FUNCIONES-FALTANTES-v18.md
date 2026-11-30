@@ -127,8 +127,47 @@ entrega en `BUILD-LOG-MMC-1.0.md`, sección v1.9.
     audio como archivos" encolan TODAS las canciones del álbum, no una
     por una. También se rotularon los botones de menú y Me gusta sin
     nombre en las pantallas de lista (local y en línea).
+12. #98 Anunciar por voz lo que pasa (pedido de Diego 2026-11-30 14:41
+    CST) — el asistente dice por voz \"Reproduciendo\" / \"En pausa\",
+    cuando empieza una descarga y cuántas faltan, y cuando se activa, se
+    cancela o termina el temporizador. Interruptor propio en Ajustes del
+    reproductor → Asistente de voz (\"Anunciar por voz lo que pasa\",
+    apagado por defecto; mismo motor y mismas voces que el anuncio de la
+    canción). Las descargas solo anuncian el cambio de sesión (de 0 a N
+    y de N a 0), no cada canción, para no encadenar anuncios en una
+    descarga en lote. No se dice \"Reproduciendo\" justo después del
+    título de la canción (el fundido entre canciones), y el fin del
+    temporizador suprime el \"En pausa\" que vendría después.
+13. #83 Volumen propio de la aplicación — YA EXISTÍA en la app (el
+    deslizador de volumen del menú del reproductor, independiente del
+    volumen del sistema: `playerVolume` → `player.volume`). En v1.9 se
+    rotuló para el lector de pantalla (\"Volumen de la aplicación\").
+14. #125 Resumen semanal — botón \"Escuchar resumen de la semana\" en
+    Estadísticas, junto al resumen del día (#124): cuenta los últimos 7
+    días (hoy incluido) con la misma consulta del resumen diario.
+15. #130 Aniversarios de la aplicación — cuando M Music cumple un mes o
+    un año sonando con Diego (desde la fecha de la primera instalación),
+    lo felicita por voz al abrir la aplicación y deja una notificación
+    (canal \"Aniversarios\"), solo una vez al día (se guarda la fecha
+    celebrada). Si se instaló un día 31, en los meses cortos no hay
+    aniversario ese mes.
+16. #15 Pausa cuando llega algo — cuando llega una notificación o una
+    nota de voz, la música se pausa (no solo baja el volumen) para que
+    Diego pueda escuchar lo que llegó; no se reanuda sola. Interruptor
+    en Ajustes del reproductor → Varios (apagado por defecto). Necesita
+    permiso de acceso a notificaciones: al activar sin permiso se abre
+    la pantalla del sistema para darlo y se avisa con un mensaje. Las
+    notificaciones de la propia M Music no pausan.
 
 No entraron en v1.9 (se dejan para después, con motivo):
+- #127 Avisos de lanzamientos nuevos — APLAZADO a v1.10 (PRIMERO):
+  necesita infraestructura de sondeo por artista (consultar los
+  últimos lanzamientos de cada artista seguido con innertubex, guardar
+  el conjunto de lanzamientos ya conocidos y avisar con una
+  notificación diaria); demasiado grande para añadirlo limpio a v1.9.
+- #145 Iconos de temporada — APLAZADO a v1.10: el icono actual es un
+  PNG fijo; las variantes de temporada hay que dibujarlas y luego
+  cambiar entre ellas con alias de actividad.
 - #146 Modo prestado — APLAZADO: se solapa con el bloqueo de la app (#147,
   ya en v1.9); ocultar el contenido personal necesitaría tapar listas,
   historial y estadísticas en toda la interfaz, no es un cambio limpio
@@ -161,6 +200,55 @@ No entraron en v1.9 (se dejan para después, con motivo):
    Permiso necesario: lectura de audio del teléfono (READ_MEDIA_AUDIO
    en Android 13+, o el permiso de almacenamiento en versiones viejas).
 
+## v1.10 — ALCANCE (decisión de Diego 2026-11-30 14:50 CST)
+
+Diego: "las primeras cinco funciones y después las otras son y después
+las otras cuatro funciones pero con los dos grupos en la misma versión".
+Es decir: los 9 grupos de funciones restantes van TODOS en la MISMA
+versión, la 1.10 — primero los cinco primeros grupos y después los
+otros cuatro, pero en la misma versión. NO empezar v1.10 todavía:
+primero terminar y entregar v1.9. "Mis archivos" sigue siendo lo
+PRIMERO de v2.0 (decisión anterior de Diego), NO de v1.10.
+
+Orden de los 9 grupos (con los números del inventario de 162):
+
+1. Modo DJ — #9 (calcular el ritmo/BPM y mezclar en el compás).
+2. Efectos de audio — #84 reverberación, #85 exciter, #86 audio 8D,
+   #87 juegos del audio 8D, #88 movimiento de audio, #90 mezclar
+   sonidos de ambiente, #91 ondas binaurales, #92 prueba de audición,
+   #93 visualizador. (#89 karaoke NO entra: bloqueado, necesita
+   separación de voces.)
+3. Rutinas + Lugares + Cápsulas del tiempo — #101 rutinas, #102
+   condiciones, #103 acciones, #104 plantillas, #106 accesos rápidos
+   de rutinas; #107 guardar lugares frecuentes, #108 al llegar a un
+   lugar suena su lista; #109 cápsulas del tiempo. (#105 alarmas YA
+   existe.)
+4. Leer notificaciones en voz alta + Control remoto — #118 leer
+   notificaciones, #119 solo en el auto, #120 leer también el mensaje
+   o solo quién escribe, #121 no lee todo; #122 controlar desde otro
+   teléfono/tableta/televisor, #123 (navegador con PIN).
+5. Modo prestado + Copia completa a Google Drive — #146 modo prestado
+   y #74 copia completa a Google Drive.
+6. Radio por estado de ánimo — #23.
+7. Asistente (órdenes y presencia) — #99 órdenes por voz para la
+   música, #100 el asistente sin abrir la aplicación, #96 una voz
+   distinta para cada dispositivo, #16 bajar la música cuando habla el
+   asistente.
+8. Salud y bienestar — #148 protección de la audición, #149 resumen de
+   escucha con auriculares, #150 respiración guiada, #151 sonido de
+   ambiente automático, #152 modo estudio, #153 brújula, #154 alertas
+   del entorno, #155 reloj de mesa, #156 dedicatorias.
+9. Lo que quede de asistente/rankings/radio (si no entró en v1.9) —
+   elegir una voz en específico dentro del motor, rankings
+   año/mes/semana/día/radio, radio con locutor que no repite. OJO:
+   estos tres NO están en el inventario de 162 funciones (no se
+   encontraron en FUNCIONES-COMPLETAS.md con esos nombres); son
+   funciones que Diego nombró el 2026-11-30 14:50 CST. Ninguna entró
+   en v1.9, así que van aquí.
+
+Fuera de los 9 grupos (quedan para después de v1.10): #62 bajar en
+varios tramos a la vez y #89 karaoke (bloqueado, ver arriba).
+
 ## Pendientes para v1.10 y siguientes (por prioridad)
 
 ### Biblioteca y listas
@@ -179,10 +267,9 @@ No entraron en v1.9 (se dejan para después, con motivo):
 ### Reproductor y sonido
 - #9 Modo DJ — calcular el ritmo (BPM) y mezclar en el compás. Difícil:
   necesita análisis de audio en el dispositivo.
-- #15 Pausa cuando llega algo — pausar (no solo bajar el volumen) cuando
-  llega una notificación o nota de voz. Necesita permiso de acceso a
-  notificaciones.
-- #83 Volumen propio de la aplicación.
+- #15 Pausa cuando llega algo — EN v1.9.
+- #83 Volumen propio de la aplicación — EN v1.9 (ya existía; se rotuló
+  el deslizador para el lector de pantalla).
 - #84 Reverberación, #85 Exciter, #86 Audio 8D, #88 Movimiento de audio,
   #93 Visualizador — efectos de audio nuevos (procesadores de audio).
 - #87 Juegos del audio 8D, #91 Ondas binaurales, #92 Prueba de audición,
@@ -197,8 +284,7 @@ No entraron en v1.9 (se dejan para después, con motivo):
 
 ### Asistente de voz (#94–#100)
 - #96 Una voz distinta para cada dispositivo.
-- #98 Anunciar por voz lo que pasa (reproduciendo, en pausa, descargas,
-  temporizador).
+- #98 Anunciar por voz lo que pasa — EN v1.9.
 - #99 Órdenes por voz para la música (poner canción, repetir, cola, letra…).
 - #100 El asistente sin abrir la aplicación (complemento aparte).
 
@@ -212,8 +298,9 @@ No entraron en v1.9 (se dejan para después, con motivo):
 - #118–#121 Leer notificaciones en voz alta — necesita permiso de acceso
   a notificaciones.
 - #122–#123 Control remoto (otro teléfono, navegador con PIN).
-- #125 Resumen semanal, #127 Avisos de lanzamientos nuevos,
-  #130 Aniversarios de la aplicación.
+- #125 Resumen semanal — EN v1.9. #130 Aniversarios de la aplicación —
+  EN v1.9. #127 Avisos de lanzamientos nuevos — PRIMERO en v1.10 (ver
+  arriba, en v1.9).
 
 ### Respaldo
 - #74 Copia completa a Google Drive (en la propia cuenta de Google) —
@@ -227,7 +314,7 @@ No entraron en v1.9 (se dejan para después, con motivo):
 ### Accesibilidad y apariencia
 - #143 Modo de baja visión, #144 Daltonismo, #147 Bloquear la aplicación —
   EN v1.9.
-- #145 Iconos de temporada.
+- #145 Iconos de temporada — PRIMERO en v1.10 (ver arriba, en v1.9).
 - #162 Descanso y letra — en parte existe (tamaño de letra de la letra);
   faltan pausas de descanso y lectura línea por línea.
 - #146 Modo prestado — APLAZADO en v1.9 (se solapa con #147; tapar todo
@@ -245,4 +332,4 @@ No entraron en v1.9 (se dejan para después, con motivo):
 - #159 Apoyar al desarrollador — NO APLICA a M Music: Diego es ahora el
   desarrollador; no hay donación en su propia aplicación.
 - #160 Modo ligero (apagar funciones pesadas en teléfonos con poca memoria).
-- #127 Avisos de lanzamientos nuevos (ver arriba).
+- #127 Avisos de lanzamientos nuevos — PRIMERO en v1.10 (ver arriba).

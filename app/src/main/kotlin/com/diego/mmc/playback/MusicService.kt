@@ -688,8 +688,11 @@ class MusicService :
         NotificationPauseController.player = player
         sleepTimer =
             SleepTimer(
-                scope,
-                player,
+                scope = scope,
+                player = player,
+                onVolumeMultiplierChanged = { multiplier ->
+                    sleepTimerVolumeMultiplier.value = multiplier
+                },
                 // M Music v1.9 (#98): lo que le pasa al temporizador lo
                 // dice el asistente por voz.
                 onTimerEvent = { event ->
@@ -719,9 +722,7 @@ class MusicService :
                         }
                     }
                 },
-            ) { multiplier ->
-                sleepTimerVolumeMultiplier.value = multiplier
-            }
+            )
         player.addListener(sleepTimer!!)
 
         playerInitialized.value = true
