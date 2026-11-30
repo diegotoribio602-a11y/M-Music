@@ -12,7 +12,7 @@ jobs:
   build:
     name: Build Release (FOSS)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Release APK (FOSS)
-        run: ./gradlew --console=plain :app:assembleFossRelease --warning-mode summary
+        run: ./gradlew --console=plain :app:assembleFossRelease --warning-mode summary -Dorg.gradle.jvmargs="-Xmx4096m -XX:+UseParallelGC -Dkotlin.daemon.jvm.options=-Xmx4096m"
         env:
           METROLIST_APPLICATION_ID: com.diego.mmc
           METROLIST_APP_NAME: M Music
