@@ -39,6 +39,7 @@ import com.diego.mmc.db.entities.LyricsEntity
 import com.diego.mmc.db.entities.PlayCountEntity
 import com.diego.mmc.db.entities.Playlist
 import com.diego.mmc.db.entities.PlaylistEntity
+import com.diego.mmc.db.entities.PlaylistFolderEntity
 import com.diego.mmc.db.entities.PlaylistSong
 import com.diego.mmc.db.entities.PlaylistSongMap
 import com.diego.mmc.db.entities.PodcastEntity
@@ -1511,6 +1512,40 @@ interface DatabaseDao {
     @Query("SELECT COUNT(*) FROM event")
     fun eventCount(): Flow<Int>
 
+    // M Music v1.8 (#22): canciones escuchadas en esta misma fecha
+    // (mismo mes y día) en años anteriores, de más a menos escuchadas.
+    // monthDay con formato "MM-dd"; todayStartMs excluye el día de hoy.
+    @Transaction
+    @Query(
+        "SELECT song.* FROM event JOIN song ON song.id = event.songId " +
+            "WHERE strftime('%m-%d', event.timestamp / 1000, 'unixepoch') = :monthDay " +
+            "AND event.timestamp < :todayStartMs " +
+            "GROUP BY event.songId ORDER BY SUM(event.playTime) DESC LIMIT :limit",
+    )
+    fun onThisDaySongs(
+        monthDay: String,
+        todayStartMs: Long,
+        limit: Int = 50,
+    ): Flow<List<Song>>
+
+    // M Music v1.8 (#49): canciones de la biblioteca cuyo título
+    // (sin mayúsculas ni espacios) aparece más de una vez.
+    @Transaction
+    @Query(
+        "SELECT * FROM song WHERE inLibrary IS NOT NULL AND LOWER(TRIM(title)) IN (" +
+            "SELECT LOWER(TRIM(title)) FROM song WHERE inLibrary IS NOT NULL " +
+            "GROUP BY LOWER(TRIM(title)) HAVING COUNT(*) > 1) " +
+            "ORDER BY LOWER(TRIM(title)), id",
+    )
+    fun duplicateSongs(): Flow<List<Song>>
+
+    // M Music v1.8 (#124): resumen hablado del día.
+    @Query("SELECT COUNT(*) FROM event WHERE timestamp >= :todayStartMs")
+    suspend fun todayEventCount(todayStartMs: Long): Int
+
+    @Query("SELECT COALESCE(SUM(playTime), 0) FROM event WHERE timestamp >= :todayStartMs")
+    suspend fun todayPlayTimeMs(todayStartMs: Long): Long
+
     @Transaction
     @Query("DELETE FROM event")
     fun clearListenHistory()
@@ -1650,6 +1685,28 @@ interface DatabaseDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insert(playlist: PlaylistEntity)
+
+    // M Music v1.8 (#36): carpetas de listas.
+    @Query("SELECT * FROM playlist_folder ORDER BY name")
+    fun playlistFolders(): Flow<List<PlaylistFolderEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun insert(folder: PlaylistFolderEntity)
+
+    @Update
+    fun update(folder: PlaylistFolderEntity)
+
+    @Delete
+    fun delete(folder: PlaylistFolderEntity)
+
+    @Query("UPDATE playlist SET folderId = :folderId WHERE id = :playlistId")
+    fun updatePlaylistFolder(
+        playlistId: String,
+        folderId: String?,
+    )
+
+    @Query("UPDATE playlist SET folderId = NULL WHERE folderId = :folderId")
+    fun clearPlaylistFolder(folderId: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insert(map: SongArtistMap)

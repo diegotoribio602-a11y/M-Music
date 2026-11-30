@@ -319,6 +319,12 @@ fun AccountSettings(
 
         Material3SettingsGroup(
             items = listOf(
+                // M Music v1.8 (#71): aviso de cliente no oficial.
+                Material3SettingsItem(
+                    title = { Text(stringResource(R.string.unofficial_client)) },
+                    description = { Text(stringResource(R.string.unofficial_client_desc)) },
+                    icon = painterResource(R.drawable.warning),
+                ),
                 Material3SettingsItem(
                     title = {
                         Text(

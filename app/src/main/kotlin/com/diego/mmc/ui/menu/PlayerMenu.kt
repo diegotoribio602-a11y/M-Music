@@ -87,7 +87,9 @@ import com.diego.mmc.constants.VarispeedKey
 import com.diego.mmc.listentogether.ConnectionState
 import com.diego.mmc.listentogether.ListenTogetherEvent
 import com.diego.mmc.models.MediaMetadata
+import com.diego.mmc.playback.AudioFileExporter
 import com.diego.mmc.playback.ExoDownloadService
+import com.diego.mmc.playback.toExportTrack
 import com.diego.mmc.db.entities.Song
 import com.diego.mmc.db.entities.SpeedDialItem
 import com.diego.mmc.ui.component.BottomSheetState
@@ -137,6 +139,12 @@ fun PlayerMenu(
     val librarySong by database.song(mediaMetadata.id).collectAsStateWithLifecycle(initialValue = null)
     val coroutineScope = rememberCoroutineScope()
     val downloadUtil = LocalDownloadUtil.current
+
+    // M Music v1.8 (#58): descargar el audio de la canción que suena como archivo.
+    val audioFileExporter = remember { AudioFileExporter(context, database) }
+    val downloadingAudioFileStr = stringResource(R.string.downloading_audio_file)
+    val audioFileSavedStr = stringResource(R.string.audio_file_saved)
+    val audioFileFailedStr = stringResource(R.string.audio_file_failed)
 
     val download by downloadUtil
         .getDownload(mediaMetadata.id)
@@ -584,6 +592,36 @@ fun PlayerMenu(
                                 )
                             }
                         },
+                        // M Music v1.8 (#58): descargar el audio como archivo.
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.download_audio_file)) },
+                            description = { Text(text = stringResource(R.string.download_audio_file_desc)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
+                                coroutineScope.launch {
+                                    val result = audioFileExporter.exportSong(mediaMetadata.toExportTrack())
+                                    Toast.makeText(
+                                        context,
+                                        when (result) {
+                                            is AudioFileExporter.ExportResult.Success ->
+                                                "$audioFileSavedStr (${result.fileName})"
+
+                                            is AudioFileExporter.ExportResult.Failure ->
+                                                audioFileFailedStr
+                                        },
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            },
+                        ),
                     ),
             )
         }

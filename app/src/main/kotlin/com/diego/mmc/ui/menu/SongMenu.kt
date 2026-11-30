@@ -82,8 +82,10 @@ import com.diego.mmc.db.entities.Song
 import com.diego.mmc.db.entities.SpeedDialItem
 import com.diego.mmc.extensions.toMediaItem
 import com.diego.mmc.models.toMediaMetadata
+import com.diego.mmc.playback.AudioFileExporter
 import com.diego.mmc.playback.ExoDownloadService
 import com.diego.mmc.playback.queues.YouTubeQueue
+import com.diego.mmc.playback.toExportTrack
 import com.diego.mmc.ui.component.DefaultDialog
 import com.diego.mmc.ui.component.ListDialog
 import com.diego.mmc.ui.component.LocalBottomSheetPageState
@@ -126,6 +128,13 @@ fun SongMenu(
     val syncUtils = LocalSyncUtils.current
     val listenTogetherManager = LocalListenTogetherManager.current
     val scope = rememberCoroutineScope()
+
+    // M Music v1.8 (#58, #158): descargar audio como archivo y compartir con mensaje.
+    val audioFileExporter = remember { AudioFileExporter(context, database) }
+    val downloadingAudioFileStr = stringResource(R.string.downloading_audio_file)
+    val audioFileSavedStr = stringResource(R.string.audio_file_saved)
+    val audioFileFailedStr = stringResource(R.string.audio_file_failed)
+    var showShareMessageDialog by rememberSaveable { mutableStateOf(false) }
     var refetchIconDegree by remember { mutableFloatStateOf(0f) }
 
     val cacheViewModel = hiltViewModel<CachePlaylistViewModel>()
@@ -226,6 +235,43 @@ fun SongMenu(
             },
             onDismiss = { showEditDialog = false },
         )
+    }
+
+    // M Music v1.8 (#158): compartir la canción con un mensaje editable.
+    if (showShareMessageDialog) {
+        val shareLink = "https://music.youtube.com/watch?v=${song.id}"
+        val shareTemplate =
+            stringResource(
+                R.string.share_song_message_template,
+                song.song.title,
+                song.orderedArtists.joinToString(", ") { it.name },
+                shareLink,
+            )
+        TextFieldDialog(
+            icon = {
+                Icon(
+                    painter = painterResource(R.drawable.share),
+                    contentDescription = null,
+                )
+            },
+            title = { Text(text = stringResource(R.string.share_with_message)) },
+            initialTextFieldValue = TextFieldValue(shareTemplate),
+            singleLine = false,
+            maxLines = 5,
+            onDismiss = { showShareMessageDialog = false },
+            onDone = { message ->
+                showShareMessageDialog = false
+                onDismiss()
+                val intent =
+                    Intent().apply {
+                        action = Intent.ACTION_SEND
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, message)
+                    }
+                context.startActivity(Intent.createChooser(intent, null))
+            },
+        )
+    }
     }
 
     var showChoosePlaylistDialog by rememberSaveable {
@@ -559,6 +605,19 @@ fun SongMenu(
                                     }
                                 context.startActivity(Intent.createChooser(intent, null))
                             },
+                        ),
+                        // M Music v1.8 (#158): compartir con mensaje.
+                        NewAction(
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.share),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            text = stringResource(R.string.share_with_message),
+                            onClick = { showShareMessageDialog = true },
                         ),
                     ),
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 16.dp),
@@ -959,6 +1018,35 @@ fun SongMenu(
                                 )
                             }
                         },
+                        // M Music v1.8 (#58): descargar el audio como archivo.
+                        Material3MenuItemData(
+                            title = { Text(text = stringResource(R.string.download_audio_file)) },
+                            description = { Text(text = stringResource(R.string.download_audio_file_desc)) },
+                            icon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.download),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                onDismiss()
+                                Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
+                                coroutineScope.launch {
+                                    val result = audioFileExporter.exportSong(song.toExportTrack())
+                                    Toast.makeText(
+                                        context,
+                                        when (result) {
+                                            is AudioFileExporter.ExportResult.Success ->
+                                                "$audioFileSavedStr (${result.fileName})"
+
+                                            is AudioFileExporter.ExportResult.Failure ->
+                                                audioFileFailedStr
+                                        },
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                            },
+                        ),
                     ),
             )
         }

@@ -146,7 +146,9 @@ import com.diego.mmc.constants.MediaSessionConstants.CommandToggleLike
 import com.diego.mmc.constants.MediaSessionConstants.CommandToggleRepeatMode
 import com.diego.mmc.constants.MediaSessionConstants.CommandToggleShuffle
 import com.diego.mmc.constants.MediaSessionConstants.CommandToggleStartRadio
+import com.diego.mmc.constants.AnnounceSongKey
 import com.diego.mmc.constants.PauseListenHistoryKey
+import com.diego.mmc.constants.PrivateSessionKey
 import com.diego.mmc.constants.PauseOnMute
 import com.diego.mmc.constants.PersistentQueueKey
 import com.diego.mmc.constants.PersistentShuffleAcrossQueuesKey
@@ -212,6 +214,7 @@ import com.diego.mmc.utils.SyncUtils
 import com.diego.mmc.utils.getArtistSeparator
 import com.diego.mmc.utils.joinToArtistString
 import com.diego.mmc.utils.InnerTubeXPlayer
+import com.diego.mmc.utils.VoiceAnnouncer
 import com.diego.mmc.utils.dataStore
 import com.diego.mmc.utils.get
 import com.diego.mmc.utils.reportException
@@ -2542,6 +2545,11 @@ class MusicService :
 
         setupAudioNormalization()
 
+        // M Music v1.8 (#94): anunciar la canción por voz.
+        if (mediaItem != null && player.playWhenReady) {
+            maybeAnnounceSong(mediaItem)
+        }
+
         scrobbleManager?.onSongStop()
         if (player.playWhenReady && player.playbackState == Player.STATE_READY) {
             scrobbleManager?.onSongStart(player.currentMetadata, duration = player.duration)
@@ -4027,6 +4035,27 @@ class MusicService :
             ).build()
     }
 
+    // M Music v1.8 (#94): voz que anuncia la canción que empieza a sonar.
+    private var voiceAnnouncer: VoiceAnnouncer? = null
+
+    private fun maybeAnnounceSong(mediaItem: MediaItem) {
+        if (!dataStore.get(AnnounceSongKey, false)) return
+        val metadata = mediaItem.metadata ?: return
+        val title = metadata.title.toString()
+        if (title.isBlank()) return
+        val artist = metadata.artists.joinToString(", ") { it.name }
+        val text = if (artist.isBlank()) title else "$title, de $artist"
+        scope.launch(Dispatchers.IO) {
+            try {
+                val announcer =
+                    voiceAnnouncer ?: VoiceAnnouncer(applicationContext).also { voiceAnnouncer = it }
+                announcer.speak(text)
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "Could not announce song")
+            }
+        }
+    }
+
     override fun onPlaybackStatsReady(
         eventTime: AnalyticsListener.EventTime,
         playbackStats: PlaybackStats,
@@ -4035,7 +4064,9 @@ class MusicService :
         val historyDurationMs = dataStore[HistoryDuration]?.times(1000f) ?: 30000f
 
         if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
-            !dataStore.get(PauseListenHistoryKey, false)
+            !dataStore.get(PauseListenHistoryKey, false) &&
+            // M Music v1.8 (#72): en sesión privada no se guarda historial.
+            !dataStore.get(PrivateSessionKey, false)
         ) {
             database.query {
                 incrementTotalPlayTime(mediaItem.mediaId, playbackStats.totalPlayTimeMs)
@@ -4052,7 +4083,9 @@ class MusicService :
             }
         }
 
-        if (playbackStats.totalPlayTimeMs >= historyDurationMs) {
+        if (playbackStats.totalPlayTimeMs >= historyDurationMs &&
+            !dataStore.get(PrivateSessionKey, false)
+        ) {
             scope.launch(Dispatchers.IO) {
                 val playbackUrl =
                     playbackUrlCache[cacheKey(mediaItem.mediaId)]
@@ -4235,6 +4268,13 @@ class MusicService :
 
     override fun onDestroy() {
         isRunning = false
+
+        // M Music v1.8 (#94): apagar la voz del asistente.
+        try {
+            voiceAnnouncer?.shutdown()
+        } catch (_: Exception) {
+        }
+        voiceAnnouncer = null
 
         if (!::player.isInitialized) {
             try {

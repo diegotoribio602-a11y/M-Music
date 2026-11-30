@@ -50,11 +50,15 @@ import com.diego.mmc.LocalListenTogetherManager
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
 import com.diego.mmc.db.entities.Playlist
+import com.diego.mmc.db.entities.PlaylistFolderEntity
 import com.diego.mmc.db.entities.PlaylistSong
 import com.diego.mmc.db.entities.Song
 import com.diego.mmc.db.entities.SpeedDialItem
 import com.diego.mmc.extensions.toMediaItem
+import com.diego.mmc.playback.AudioFileExporter
 import com.diego.mmc.playback.ExoDownloadService
+import com.diego.mmc.playback.toExportTrack
+import com.diego.mmc.ui.component.EnumDialog
 import com.diego.mmc.playback.queues.ListQueue
 import com.diego.mmc.playback.queues.YouTubeQueue
 import com.diego.mmc.ui.component.DefaultDialog
@@ -115,6 +119,33 @@ fun PlaylistMenu(
     val isPinned by database.speedDialDao.isPinned(playlist.id).collectAsStateWithLifecycle(initialValue = false)
 
     var showExportDialog by remember { mutableStateOf(false) }
+
+    // M Music v1.8 (#36, #61): mover a carpeta y descargar audio como archivos.
+    val folders by database.playlistFolders().collectAsStateWithLifecycle(initialValue = emptyList())
+    var showMoveToFolderDialog by remember { mutableStateOf(false) }
+    val audioFileExporter = remember { AudioFileExporter(context, database) }
+    val downloadingAudioFileStr = stringResource(R.string.downloading_audio_file)
+    val audioFileSavedStr = stringResource(R.string.audio_file_saved)
+    val audioFileFailedStr = stringResource(R.string.audio_file_failed)
+
+    if (showMoveToFolderDialog) {
+        val currentFolderId = dbPlaylist?.playlist?.folderId
+        EnumDialog(
+            onDismiss = { showMoveToFolderDialog = false },
+            onSelect = { folder: PlaylistFolderEntity? ->
+                coroutineScope.launch(Dispatchers.IO) {
+                    database.query {
+                        updatePlaylistFolder(playlist.id, folder?.id)
+                    }
+                }
+                showMoveToFolderDialog = false
+            },
+            title = stringResource(R.string.move_to_folder),
+            current = folders.find { it.id == currentFolderId },
+            values = listOf(null) + folders,
+            valueText = { it?.name ?: stringResource(R.string.no_folder) },
+        )
+    }
 
     LaunchedEffect(songs) {
         if (songs.isEmpty()) return@LaunchedEffect
@@ -494,6 +525,23 @@ fun PlaylistMenu(
                                 ),
                             )
                         }
+                        // M Music v1.8 (#36): mover la lista a una carpeta.
+                        if (autoPlaylist != true && !isGuest) {
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.move_to_folder)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.playlist_add),
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        showMoveToFolderDialog = true
+                                    },
+                                ),
+                            )
+                        }
                         add(
                             Material3MenuItemData(
                                 title = {
@@ -581,6 +629,38 @@ fun PlaylistMenu(
                                         )
                                     }
                                 },
+                            )
+                        }
+                        // M Music v1.8 (#61): descargar todo el audio de la lista como archivos.
+                        if (songs.isNotEmpty() && !isGuest) {
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.download_audio_files)) },
+                                    description = { Text(text = stringResource(R.string.download_audio_file_desc)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.download),
+                                            contentDescription = null,
+                                        )
+                                    },
+                                    onClick = {
+                                        onDismiss()
+                                        Toast.makeText(context, downloadingAudioFileStr, Toast.LENGTH_SHORT).show()
+                                        coroutineScope.launch {
+                                            val summary =
+                                                audioFileExporter.exportSongs(songs.map { it.toExportTrack() })
+                                            Toast.makeText(
+                                                context,
+                                                if (summary.succeeded > 0) {
+                                                    "$audioFileSavedStr (${summary.succeeded}/${songs.size})"
+                                                } else {
+                                                    audioFileFailedStr
+                                                },
+                                                Toast.LENGTH_LONG,
+                                            ).show()
+                                        }
+                                    },
+                                ),
                             )
                         }
                         // Export playlist

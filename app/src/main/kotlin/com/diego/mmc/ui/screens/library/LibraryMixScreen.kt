@@ -217,6 +217,19 @@ fun LibraryMixScreen(
             songThumbnails = emptyList(),
         )
 
+    // M Music v1.8 (#22, #49): fila "Recuerdos" (lo que escuchabas antes
+    // y canciones duplicadas).
+    val memoriesPlaylist =
+        Playlist(
+            playlist =
+                PlaylistEntity(
+                    id = UUID.randomUUID().toString(),
+                    name = stringResource(R.string.memories),
+                ),
+            songCount = 0,
+            songThumbnails = emptyList(),
+        )
+
     val (showLiked) = rememberPreference(ShowLikedPlaylistKey, true)
     val (showDownloaded) = rememberPreference(ShowDownloadedPlaylistKey, true)
     val (showTop) = rememberPreference(ShowTopPlaylistKey, true)
@@ -561,6 +574,23 @@ fun LibraryMixScreen(
                         }
                     }
 
+                    // M Music v1.8 (#22, #49): fila "Recuerdos".
+                    item(
+                        key = "memories",
+                        contentType = { CONTENT_TYPE_PLAYLIST },
+                    ) {
+                        PlaylistListItem(
+                            playlist = memoriesPlaylist,
+                            autoPlaylist = true,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        navController.navigate("memories")
+                                    }.animateItem(),
+                        )
+                    }
+
                     items(
                         items = filteredItems,
                         key = { it.id },
@@ -900,6 +930,24 @@ fun LibraryMixScreen(
                                         }.animateItem(),
                             )
                         }
+                    }
+
+                    // M Music v1.8 (#22, #49): fila "Recuerdos".
+                    item(
+                        key = "memories",
+                        span = { GridItemSpan(maxLineSpan) },
+                        contentType = { CONTENT_TYPE_PLAYLIST },
+                    ) {
+                        PlaylistListItem(
+                            playlist = memoriesPlaylist,
+                            autoPlaylist = true,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        navController.navigate("memories")
+                                    }.animateItem(),
+                        )
                     }
 
                     items(

@@ -113,6 +113,11 @@ fun NavGraphBuilder.navigationBuilder(
         HistoryScreen(navController)
     }
 
+    // M Music v1.8 (#22, #49): Recuerdos (lo que escuchabas antes y duplicadas).
+    composable("memories") {
+        MemoriesScreen(navController)
+    }
+
     composable("stats") {
         StatsScreen(navController)
     }

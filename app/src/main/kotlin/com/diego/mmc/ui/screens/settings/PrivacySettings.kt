@@ -37,6 +37,7 @@ import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
 import com.diego.mmc.constants.DisableScreenshotKey
 import com.diego.mmc.constants.PauseListenHistoryKey
+import com.diego.mmc.constants.PrivateSessionKey
 import com.diego.mmc.constants.PauseSearchHistoryKey
 import com.diego.mmc.ui.component.DefaultDialog
 import com.diego.mmc.ui.component.IconButton
@@ -53,6 +54,11 @@ fun PrivacySettings(
     val database = LocalDatabase.current
     val (pauseListenHistory, onPauseListenHistoryChange) = rememberPreference(
         key = PauseListenHistoryKey,
+        defaultValue = false
+    )
+    // M Music v1.8 (#72): sesión privada.
+    val (privateSession, onPrivateSessionChange) = rememberPreference(
+        key = PrivateSessionKey,
         defaultValue = false
     )
     val (pauseSearchHistory, onPauseSearchHistoryChange) = rememberPreference(
@@ -174,6 +180,28 @@ fun PrivacySettings(
                         )
                     },
                     onClick = { onPauseListenHistoryChange(!pauseListenHistory) }
+                ),
+                // M Music v1.8 (#72): sesión privada.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.history),
+                    title = { Text(stringResource(R.string.private_session)) },
+                    description = { Text(stringResource(R.string.private_session_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = privateSession,
+                            onCheckedChange = onPrivateSessionChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (privateSession) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(androidx.compose.material3.SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onPrivateSessionChange(!privateSession) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.delete_history),

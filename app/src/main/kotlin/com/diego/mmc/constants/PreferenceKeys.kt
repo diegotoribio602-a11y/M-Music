@@ -716,3 +716,42 @@ val CountryCodeToName =
         "YE" to "Yemen",
         "ZW" to "Zimbabwe",
     )
+
+// ===== M Music v1.8: funciones de Mili Music reimplementadas =====
+
+// #72 Sesión privada: mientras está activa, lo que se escucha no entra
+// al historial ni a las estadísticas.
+val PrivateSessionKey = booleanPreferencesKey("private_session")
+
+// #142 Letras grandes: escala de la letra en toda la aplicación
+// (multiplica el fontScale del sistema).
+val FontScaleKey = floatPreferencesKey("font_scale_factor")
+
+enum class FontScale(
+    val value: Float,
+) {
+    NORMAL(1.0f),
+    LARGE(1.15f),
+    LARGER(1.3f),
+    LARGEST(1.5f),
+    ;
+
+    companion object {
+        fun fromValue(value: Float): FontScale = entries.find { it.value == value } ?: NORMAL
+    }
+}
+
+// #58/#60 Formato del archivo de audio al descargar como archivo.
+enum class AudioExportFormat {
+    AUTO,
+    OPUS,
+    M4A,
+}
+
+val AudioExportFormatKey = stringPreferencesKey("audio_export_format")
+
+// #94/#95/#97 Asistente de voz: anunciar la canción, motor TTS, tono y velocidad.
+val AnnounceSongKey = booleanPreferencesKey("announce_song")
+val AssistantTtsEngineKey = stringPreferencesKey("assistant_tts_engine")
+val AssistantTtsRateKey = floatPreferencesKey("assistant_tts_rate")
+val AssistantTtsPitchKey = floatPreferencesKey("assistant_tts_pitch")

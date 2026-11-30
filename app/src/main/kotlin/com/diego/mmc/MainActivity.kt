@@ -141,6 +141,7 @@ import com.diego.mmc.constants.DefaultOpenTabKey
 import com.diego.mmc.constants.DismissedKmpUpdateKey
 import com.diego.mmc.constants.DismissedStandaloneUpdateKey
 import com.diego.mmc.constants.DensityScaleKey
+import com.diego.mmc.constants.FontScaleKey
 import com.diego.mmc.constants.DisableScreenshotKey
 import com.diego.mmc.constants.DynamicThemeKey
 import com.diego.mmc.constants.EnableHighRefreshRateKey
@@ -608,6 +609,8 @@ class MainActivity : FragmentActivity() {
 
         val enableLandscapeScaling by rememberPreference(EnableLandscapeScalingKey, defaultValue = false)
         val userDensityScale by rememberPreference(DensityScaleKey, defaultValue = 1f)
+        // M Music v1.8 (#142): letras grandes.
+        val userFontScale by rememberPreference(FontScaleKey, defaultValue = 1f)
         val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
         val pureBlack =
             remember(pureBlackEnabled, useDarkTheme) {
@@ -700,10 +703,10 @@ class MainActivity : FragmentActivity() {
                         1.0f
                     }
                 }
-            val scaledDensity: Density = remember(currentDensity, landscapeDensityScale, userDensityScale) {
+            val scaledDensity: Density = remember(currentDensity, landscapeDensityScale, userDensityScale, userFontScale) {
                 Density(
                     density = currentDensity.density * landscapeDensityScale * userDensityScale,
-                    fontScale = currentDensity.fontScale,
+                    fontScale = currentDensity.fontScale * userFontScale,
                 )
             }
 

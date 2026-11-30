@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +35,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -64,6 +66,7 @@ import androidx.navigation.NavController
 import com.diego.mmc.innertube.models.Artist
 import com.diego.mmc.innertube.models.WatchEndpoint
 import com.diego.mmc.innertube.utils.parseCookieString
+import com.diego.mmc.LocalDatabase
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
@@ -92,10 +95,15 @@ import com.diego.mmc.ui.menu.SongMenu
 import com.diego.mmc.ui.utils.backToMain
 import com.diego.mmc.utils.joinByBullet
 import com.diego.mmc.utils.makeTimeString
+import com.diego.mmc.utils.VoiceAnnouncer
 import com.diego.mmc.utils.rememberPreference
 import com.diego.mmc.viewmodels.StatsViewModel
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -190,6 +198,17 @@ fun StatsScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
+
+    // M Music v1.8 (#124): resumen hablado del día.
+    val database = LocalDatabase.current
+    val dailyAnnouncer = remember { VoiceAnnouncer(context) }
+    val dailySummaryText = stringResource(R.string.daily_summary_text)
+    val dailySummaryEmpty = stringResource(R.string.daily_summary_empty)
+
+    DisposableEffect(Unit) {
+        onDispose { dailyAnnouncer.shutdown() }
+    }
+
     val selectedOption by viewModel.selectedOption.collectAsStateWithLifecycle()
 
     var showTimeTransfer by rememberSaveable { mutableStateOf(false) }
@@ -321,6 +340,37 @@ fun StatsScreen(
                     }.filter { artist ->
                         artist.name.contains(query.text, ignoreCase = true)
                     }
+
+            // M Music v1.8 (#124): escuchar el resumen del día.
+            item(key = "daily_spoken_summary") {
+                FilledTonalButton(
+                    onClick = {
+                        coroutineScope.launch(Dispatchers.IO) {
+                            val todayStartMs =
+                                LocalDate.now().atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli()
+                            val count = database.todayEventCount(todayStartMs)
+                            val minutes = database.todayPlayTimeMs(todayStartMs) / 60000
+                            val text =
+                                if (count <= 0) {
+                                    dailySummaryEmpty
+                                } else {
+                                    String.format(dailySummaryText, count, minutes)
+                                }
+                            dailyAnnouncer.speak(text)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.volume_up),
+                        contentDescription = null,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(R.string.daily_spoken_summary))
+                }
+            }
 
             item(key = "choice_chips") {
                 ChoiceChipsRow(

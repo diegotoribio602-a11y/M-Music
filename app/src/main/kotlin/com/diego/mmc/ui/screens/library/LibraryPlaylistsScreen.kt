@@ -27,12 +27,16 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +53,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -74,7 +79,9 @@ import com.diego.mmc.constants.ShowUploadedPlaylistKey
 import com.diego.mmc.constants.YtmSyncKey
 import com.diego.mmc.db.entities.Playlist
 import com.diego.mmc.db.entities.PlaylistEntity
+import com.diego.mmc.db.entities.PlaylistFolderEntity
 import com.diego.mmc.ui.component.CreatePlaylistDialog
+import com.diego.mmc.ui.component.TextFieldDialog
 import com.diego.mmc.ui.component.LibrarySearchEmptyPlaceholder
 import com.diego.mmc.ui.component.LibrarySearchHeader
 import com.diego.mmc.ui.component.LibraryPlaylistGridItem
@@ -97,6 +104,11 @@ private data class VisiblePlaylistItem(
     val playlist: Playlist,
     val autoPlaylist: Boolean,
     val route: String? = null,
+    // M Music v1.8 (#36): fila de cabecera de carpeta (playlist es un
+    // marcador y nunca se muestra como lista).
+    val folderHeader: PlaylistFolderEntity? = null,
+    val uncategorizedHeader: Boolean = false,
+    val headerCount: Int = 0,
 )
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -127,6 +139,9 @@ fun LibraryPlaylistsScreen(
     val gridItemSize by rememberEnumPreference(GridItemsSizeKey, GridItemSize.BIG)
 
     val playlists by viewModel.allPlaylists.collectAsStateWithLifecycle()
+
+    // M Music v1.8 (#36): carpetas de listas.
+    val folders by viewModel.allFolders.collectAsStateWithLifecycle()
 
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -215,6 +230,8 @@ fun LibraryPlaylistsScreen(
         showTopPlaylists,
         showUploadedPlaylists,
         topSize,
+        folders,
+        normalizedQuery,
     ) {
         buildList {
             if (showLikedPlaylist) {
@@ -268,9 +285,9 @@ fun LibraryPlaylistsScreen(
                 )
             }
 
-            filteredPlaylists
-                .distinctBy { it.id }
-                .forEach { playlist ->
+            val userPlaylists = filteredPlaylists.distinctBy { it.id }
+            if (folders.isEmpty()) {
+                userPlaylists.forEach { playlist ->
                     add(
                         VisiblePlaylistItem(
                             key = playlist.id,
@@ -279,6 +296,61 @@ fun LibraryPlaylistsScreen(
                         ),
                     )
                 }
+            } else {
+                // M Music v1.8 (#36): listas agrupadas por carpeta.
+                folders.forEach { folder ->
+                    val inFolder = userPlaylists.filter { it.playlist.folderId == folder.id }
+                    if (inFolder.isNotEmpty() || normalizedQuery.isBlank()) {
+                        add(
+                            VisiblePlaylistItem(
+                                key = "folder_header_${folder.id}",
+                                playlist = Playlist(
+                                    playlist = PlaylistEntity(id = folder.id, name = folder.name),
+                                    songCount = 0,
+                                    songThumbnails = emptyList(),
+                                ),
+                                autoPlaylist = false,
+                                folderHeader = folder,
+                                headerCount = inFolder.size,
+                            ),
+                        )
+                        inFolder.forEach { playlist ->
+                            add(
+                                VisiblePlaylistItem(
+                                    key = playlist.id,
+                                    playlist = playlist,
+                                    autoPlaylist = false,
+                                ),
+                            )
+                        }
+                    }
+                }
+                val uncategorized = userPlaylists.filter { it.playlist.folderId == null }
+                if (uncategorized.isNotEmpty() || normalizedQuery.isBlank()) {
+                    add(
+                        VisiblePlaylistItem(
+                            key = "folder_header_none",
+                            playlist = Playlist(
+                                playlist = PlaylistEntity(id = "none", name = ""),
+                                songCount = 0,
+                                songThumbnails = emptyList(),
+                            ),
+                            autoPlaylist = false,
+                            uncategorizedHeader = true,
+                            headerCount = uncategorized.size,
+                        ),
+                    )
+                    uncategorized.forEach { playlist ->
+                        add(
+                            VisiblePlaylistItem(
+                                key = playlist.id,
+                                playlist = playlist,
+                                autoPlaylist = false,
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -315,6 +387,59 @@ fun LibraryPlaylistsScreen(
     }
 
     var showCreatePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+
+    // M Music v1.8 (#36): diálogos de carpetas.
+    var showCreateFolderDialog by rememberSaveable { mutableStateOf(false) }
+    var folderToRename by remember { mutableStateOf<PlaylistFolderEntity?>(null) }
+    var folderToDelete by remember { mutableStateOf<PlaylistFolderEntity?>(null) }
+
+    if (showCreateFolderDialog) {
+        TextFieldDialog(
+            icon = { Icon(painter = painterResource(R.drawable.add), contentDescription = null) },
+            title = { Text(text = stringResource(R.string.create_folder)) },
+            onDismiss = { showCreateFolderDialog = false },
+            onDone = { name ->
+                viewModel.createFolder(name)
+                showCreateFolderDialog = false
+            },
+        )
+    }
+
+    folderToRename?.let { folder ->
+        TextFieldDialog(
+            icon = { Icon(painter = painterResource(R.drawable.edit), contentDescription = null) },
+            title = { Text(text = stringResource(R.string.rename_folder)) },
+            initialTextFieldValue = TextFieldValue(folder.name),
+            onDismiss = { folderToRename = null },
+            onDone = { name ->
+                viewModel.renameFolder(folder, name)
+                folderToRename = null
+            },
+        )
+    }
+
+    folderToDelete?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { folderToDelete = null },
+            title = { Text(text = stringResource(R.string.delete_folder)) },
+            text = { Text(text = stringResource(R.string.delete_folder_confirm, folder.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteFolder(folder)
+                        folderToDelete = null
+                    },
+                ) {
+                    Text(text = stringResource(R.string.delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { folderToDelete = null }) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
 
     if (showCreatePlaylistDialog) {
         CreatePlaylistDialog(
@@ -366,6 +491,17 @@ fun LibraryPlaylistsScreen(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.secondary,
             )
+
+            // M Music v1.8 (#36): crear carpeta.
+            IconButton(
+                onClick = { showCreateFolderDialog = true },
+                modifier = Modifier.padding(start = 8.dp).size(40.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.add),
+                    contentDescription = stringResource(R.string.create_folder),
+                )
+            }
 
             IconButton(
                 onClick = { isSearchActive = true },
@@ -444,7 +580,20 @@ fun LibraryPlaylistsScreen(
                         key = { it.key },
                         contentType = { CONTENT_TYPE_PLAYLIST },
                     ) { item ->
-                        if (item.autoPlaylist) {
+                        if (item.folderHeader != null || item.uncategorizedHeader) {
+                            // M Music v1.8 (#36): cabecera de carpeta.
+                            FolderHeaderRow(
+                                folder = item.folderHeader,
+                                count = item.headerCount,
+                                onRename = item.folderHeader?.let { folder ->
+                                    { folderToRename = folder }
+                                },
+                                onDelete = item.folderHeader?.let { folder ->
+                                    { folderToDelete = folder }
+                                },
+                                modifier = Modifier.animateItem(),
+                            )
+                        } else if (item.autoPlaylist) {
                             PlaylistListItem(
                                 playlist = item.playlist,
                                 autoPlaylist = true,
@@ -507,33 +656,56 @@ fun LibraryPlaylistsScreen(
                         }
                     }
 
-                    items(
-                        items = visibleResults,
-                        key = { it.key },
-                        contentType = { CONTENT_TYPE_PLAYLIST },
-                    ) { item ->
-                        if (item.autoPlaylist) {
-                            PlaylistGridItem(
-                                playlist = item.playlist,
-                                fillMaxWidth = true,
-                                autoPlaylist = true,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .combinedClickable(
-                                            onClick = {
-                                                item.route?.let(navController::navigate)
-                                            },
-                                        )
-                                        .animateItem(),
-                            )
+                    // M Music v1.8 (#36): las cabeceras de carpeta ocupan todo
+                    // el ancho en la vista de cuadrícula.
+                    visibleResults.forEach { item ->
+                        if (item.folderHeader != null || item.uncategorizedHeader) {
+                            item(
+                                key = item.key,
+                                span = { GridItemSpan(maxLineSpan) },
+                                contentType = CONTENT_TYPE_HEADER,
+                            ) {
+                                FolderHeaderRow(
+                                    folder = item.folderHeader,
+                                    count = item.headerCount,
+                                    onRename = item.folderHeader?.let { folder ->
+                                        { folderToRename = folder }
+                                    },
+                                    onDelete = item.folderHeader?.let { folder ->
+                                        { folderToDelete = folder }
+                                    },
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
                         } else {
-                            LibraryPlaylistGridItem(
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                playlist = item.playlist,
-                                modifier = Modifier.animateItem(),
-                            )
+                            item(
+                                key = item.key,
+                                contentType = CONTENT_TYPE_PLAYLIST,
+                            ) {
+                                if (item.autoPlaylist) {
+                                    PlaylistGridItem(
+                                        playlist = item.playlist,
+                                        fillMaxWidth = true,
+                                        autoPlaylist = true,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .combinedClickable(
+                                                    onClick = {
+                                                        item.route?.let(navController::navigate)
+                                                    },
+                                                )
+                                                .animateItem(),
+                                    )
+                                } else {
+                                    LibraryPlaylistGridItem(
+                                        menuState = menuState,
+                                        coroutineScope = coroutineScope,
+                                        playlist = item.playlist,
+                                        modifier = Modifier.animateItem(),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -555,6 +727,65 @@ fun LibraryPlaylistsScreen(
                 painter = painterResource(R.drawable.add),
                 contentDescription = stringResource(R.string.create_playlist),
             )
+        }
+    }
+}
+
+/**
+ * M Music v1.8 (#36): cabecera de una carpeta de listas.
+ * [folder] es null en la cabecera "Sin carpeta", que no tiene menú.
+ */
+@Composable
+private fun FolderHeaderRow(
+    folder: PlaylistFolderEntity?,
+    count: Int,
+    onRename: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = folder?.name ?: stringResource(R.string.no_folder),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = "$count",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.secondary,
+        )
+        if (onRename != null && onDelete != null) {
+            IconButton(onClick = { showMenu = true }) {
+                Icon(
+                    painter = painterResource(R.drawable.more_vert),
+                    contentDescription = stringResource(R.string.more_options),
+                )
+            }
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.rename_folder)) },
+                    onClick = {
+                        showMenu = false
+                        onRename()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.delete_folder)) },
+                    onClick = {
+                        showMenu = false
+                        onDelete()
+                    },
+                )
+            }
         }
     }
 }

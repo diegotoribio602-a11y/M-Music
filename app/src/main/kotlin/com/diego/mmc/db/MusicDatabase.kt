@@ -31,6 +31,7 @@ import com.diego.mmc.db.entities.FormatEntity
 import com.diego.mmc.db.entities.LyricsEntity
 import com.diego.mmc.db.entities.PlayCountEntity
 import com.diego.mmc.db.entities.PlaylistEntity
+import com.diego.mmc.db.entities.PlaylistFolderEntity
 import com.diego.mmc.db.entities.PlaylistSongMap
 import com.diego.mmc.db.entities.PlaylistSongMapPreview
 import com.diego.mmc.db.entities.PodcastEntity
@@ -107,13 +108,14 @@ class MusicDatabase(
         RecognitionHistory::class,
         SpeedDialItem::class,
         PodcastEntity::class,
+        PlaylistFolderEntity::class,
     ],
     views = [
         SortedSongArtistMap::class,
         SortedSongAlbumMap::class,
         PlaylistSongMapPreview::class,
     ],
-    version = 38,
+    version = 39,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3),
@@ -152,6 +154,9 @@ class MusicDatabase(
         AutoMigration(from = 35, to = 36, spec = Migration35To36::class),
         AutoMigration(from = 36, to = 37),
         AutoMigration(from = 37, to = 38),
+        // M Music v1.8 (#36): nueva tabla playlist_folder + columna
+        // folderId en playlist (ambos cambios aditivos).
+        AutoMigration(from = 38, to = 39),
     ],
 )
 @TypeConverters(Converters::class)

@@ -57,6 +57,8 @@ import com.diego.mmc.constants.CropAlbumArtKey
 import com.diego.mmc.constants.DefaultOpenTabKey
 import com.diego.mmc.constants.DensityScale
 import com.diego.mmc.constants.DensityScaleKey
+import com.diego.mmc.constants.FontScale
+import com.diego.mmc.constants.FontScaleKey
 import com.diego.mmc.constants.DynamicThemeKey
 import com.diego.mmc.constants.EnableDynamicIconKey
 import com.diego.mmc.constants.EnableHighRefreshRateKey
@@ -273,6 +275,10 @@ fun AppearanceSettings(
 
     val (densityScale, onDensityScaleChange) = rememberPreference(DensityScaleKey, defaultValue = 1f)
     var showDensityScaleDialog by rememberSaveable { mutableStateOf(false) }
+
+    // M Music v1.8 (#142): letras grandes.
+    val (fontScale, onFontScaleChange) = rememberPreference(FontScaleKey, defaultValue = 1f)
+    var showFontScaleDialog by rememberSaveable { mutableStateOf(false) }
 
     val (listenTogetherInTopBar, onListenTogetherInTopBarChange) =
         rememberPreference(
@@ -687,6 +693,22 @@ fun AppearanceSettings(
                 }
             }
         }
+    }
+
+    // M Music v1.8 (#142): letras grandes.
+    if (showFontScaleDialog) {
+        EnumDialog(
+            onDismiss = { showFontScaleDialog = false },
+            onSelect = {
+                onFontScaleChange(it.value)
+                showFontScaleDialog = false
+            },
+            title = stringResource(R.string.font_scale),
+            current = FontScale.fromValue(fontScale),
+            values = FontScale.entries.toList(),
+            valueText = { "${(it.value * 100).toInt()}%" },
+            valueDescription = { stringResource(R.string.font_scale_desc) },
+        )
     }
 
     if (showSliderOptionDialog) {
@@ -1691,6 +1713,15 @@ fun AppearanceSettings(
                             Text(DensityScale.fromValue(densityScale).label)
                         },
                         onClick = { showDensityScaleDialog = true },
+                    ),
+                    // M Music v1.8 (#142): letras grandes.
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.lyrics),
+                        title = { Text(stringResource(R.string.font_scale)) },
+                        description = {
+                            Text("${(FontScale.fromValue(fontScale).value * 100).toInt()}%")
+                        },
+                        onClick = { showFontScaleDialog = true },
                     ),
                 ),
         )

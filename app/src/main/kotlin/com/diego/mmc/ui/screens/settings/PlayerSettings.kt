@@ -23,11 +23,14 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +39,12 @@ import androidx.navigation.NavController
 import com.diego.mmc.BuildConfig
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
+import com.diego.mmc.constants.AnnounceSongKey
+import com.diego.mmc.constants.AssistantTtsEngineKey
+import com.diego.mmc.constants.AssistantTtsPitchKey
+import com.diego.mmc.constants.AssistantTtsRateKey
+import com.diego.mmc.constants.AudioExportFormat
+import com.diego.mmc.constants.AudioExportFormatKey
 import com.diego.mmc.constants.AudioNormalizationKey
 import com.diego.mmc.constants.AudioOffload
 import com.diego.mmc.constants.AudioTrackPlaybackParamsKey
@@ -89,6 +98,8 @@ import com.diego.mmc.ui.component.encodeDayTimes
 import com.diego.mmc.constants.SleepTimerFadeOutKey
 import com.diego.mmc.constants.SleepTimerStopAfterCurrentSongKey
 import com.diego.mmc.ui.utils.getLoudnessLevelLabel
+import com.diego.mmc.utils.VoiceAnnouncer
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -223,6 +234,42 @@ fun PlayerSettings(
         defaultValue = 30f
     )
 
+    // M Music v1.8 (#94, #95, #97): asistente de voz.
+    val (announceSong, onAnnounceSongChange) = rememberPreference(
+        AnnounceSongKey,
+        defaultValue = false
+    )
+    val (assistantTtsEngine, onAssistantTtsEngineChange) = rememberPreference(
+        AssistantTtsEngineKey,
+        defaultValue = ""
+    )
+    val (assistantTtsRate, onAssistantTtsRateChange) = rememberPreference(
+        AssistantTtsRateKey,
+        defaultValue = 1f
+    )
+    val (assistantTtsPitch, onAssistantTtsPitchChange) = rememberPreference(
+        AssistantTtsPitchKey,
+        defaultValue = 1f
+    )
+    // M Music v1.8 (#60): formato del archivo de audio.
+    val (audioExportFormat, onAudioExportFormatChange) = rememberEnumPreference(
+        AudioExportFormatKey,
+        defaultValue = AudioExportFormat.AUTO
+    )
+    val context = LocalContext.current
+    val voiceAnnouncer = remember { VoiceAnnouncer(context) }
+    val ttsEngines = remember { voiceAnnouncer.availableEngines() }
+    val coroutineScope = rememberCoroutineScope()
+
+    DisposableEffect(Unit) {
+        onDispose { voiceAnnouncer.shutdown() }
+    }
+
+    var showAssistantTtsEngineDialog by remember { mutableStateOf(false) }
+    var showAssistantTtsRateDialog by remember { mutableStateOf(false) }
+    var showAssistantTtsPitchDialog by remember { mutableStateOf(false) }
+    var showAudioExportFormatDialog by remember { mutableStateOf(false) }
+
     var showAudioQualityDialog by remember {
         mutableStateOf(false)
     }
@@ -262,6 +309,88 @@ fun PlayerSettings(
             current = loudnessLevel,
             values = LoudnessLevel.values().toList(),
             valueText = { getLoudnessLevelLabel(it) }
+        )
+    }
+
+    // M Music v1.8 (#95, #97, #60): diálogos del asistente y del formato de archivo.
+    if (showAssistantTtsEngineDialog) {
+        EnumDialog(
+            onDismiss = { showAssistantTtsEngineDialog = false },
+            onSelect = {
+                onAssistantTtsEngineChange(it)
+                showAssistantTtsEngineDialog = false
+            },
+            title = stringResource(R.string.assistant_tts_engine),
+            current = assistantTtsEngine,
+            values = listOf("") + ttsEngines.map { it.name },
+            valueText = { engineName ->
+                if (engineName.isBlank()) {
+                    stringResource(R.string.assistant_tts_engine_default)
+                } else {
+                    ttsEngines.find { it.name == engineName }?.label
+                        ?: engineName
+                }
+            }
+        )
+    }
+
+    if (showAssistantTtsRateDialog) {
+        EnumDialog(
+            onDismiss = { showAssistantTtsRateDialog = false },
+            onSelect = {
+                onAssistantTtsRateChange(it)
+                showAssistantTtsRateDialog = false
+            },
+            title = stringResource(R.string.assistant_tts_rate),
+            current = assistantTtsRate,
+            values = listOf(0.75f, 1f, 1.25f),
+            valueText = {
+                when (it) {
+                    0.75f -> stringResource(R.string.tts_rate_slow)
+                    1.25f -> stringResource(R.string.tts_rate_fast)
+                    else -> stringResource(R.string.tts_rate_normal)
+                }
+            }
+        )
+    }
+
+    if (showAssistantTtsPitchDialog) {
+        EnumDialog(
+            onDismiss = { showAssistantTtsPitchDialog = false },
+            onSelect = {
+                onAssistantTtsPitchChange(it)
+                showAssistantTtsPitchDialog = false
+            },
+            title = stringResource(R.string.assistant_tts_pitch),
+            current = assistantTtsPitch,
+            values = listOf(0.75f, 1f, 1.25f),
+            valueText = {
+                when (it) {
+                    0.75f -> stringResource(R.string.tts_pitch_low)
+                    1.25f -> stringResource(R.string.tts_pitch_high)
+                    else -> stringResource(R.string.tts_pitch_normal)
+                }
+            }
+        )
+    }
+
+    if (showAudioExportFormatDialog) {
+        EnumDialog(
+            onDismiss = { showAudioExportFormatDialog = false },
+            onSelect = {
+                onAudioExportFormatChange(it)
+                showAudioExportFormatDialog = false
+            },
+            title = stringResource(R.string.audio_export_format),
+            current = audioExportFormat,
+            values = AudioExportFormat.values().toList(),
+            valueText = {
+                when (it) {
+                    AudioExportFormat.AUTO -> stringResource(R.string.audio_export_format_auto)
+                    AudioExportFormat.OPUS -> stringResource(R.string.audio_export_format_opus)
+                    AudioExportFormat.M4A -> stringResource(R.string.audio_export_format_m4a)
+                }
+            }
         )
     }
 
@@ -872,6 +1001,21 @@ fun PlayerSettings(
                     },
                     onClick = { onAutoDownloadOnLikeChange(!autoDownloadOnLike) }
                 ),
+                // M Music v1.8 (#60): formato del archivo de audio.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.download),
+                    title = { Text(stringResource(R.string.audio_export_format)) },
+                    description = {
+                        Text(
+                            when (audioExportFormat) {
+                                AudioExportFormat.AUTO -> stringResource(R.string.audio_export_format_auto)
+                                AudioExportFormat.OPUS -> stringResource(R.string.audio_export_format_opus)
+                                AudioExportFormat.M4A -> stringResource(R.string.audio_export_format_m4a)
+                            }
+                        )
+                    },
+                    onClick = { showAudioExportFormatDialog = true }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.similar),
                     title = { Text(stringResource(R.string.enable_similar_content)) },
@@ -998,6 +1142,88 @@ fun PlayerSettings(
                     },
                     onClick = { onAutoSkipNextOnErrorChange(!autoSkipNextOnError) }
                 )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(27.dp))
+
+        // M Music v1.8 (#94, #95, #97): asistente de voz.
+        Material3SettingsGroup(
+            title = stringResource(R.string.voice_assistant),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.mic),
+                    title = { Text(stringResource(R.string.announce_song)) },
+                    description = { Text(stringResource(R.string.announce_song_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = announceSong,
+                            onCheckedChange = onAnnounceSongChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (announceSong) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onAnnounceSongChange(!announceSong) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.mic),
+                    title = { Text(stringResource(R.string.assistant_tts_engine)) },
+                    description = {
+                        Text(
+                            if (assistantTtsEngine.isBlank()) {
+                                stringResource(R.string.assistant_tts_engine_default)
+                            } else {
+                                ttsEngines.find { it.name == assistantTtsEngine }?.label
+                                    ?: assistantTtsEngine
+                            }
+                        )
+                    },
+                    onClick = { showAssistantTtsEngineDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.volume_up),
+                    title = { Text(stringResource(R.string.assistant_tts_rate)) },
+                    description = {
+                        Text(
+                            when (assistantTtsRate) {
+                                0.75f -> stringResource(R.string.tts_rate_slow)
+                                1.25f -> stringResource(R.string.tts_rate_fast)
+                                else -> stringResource(R.string.tts_rate_normal)
+                            }
+                        )
+                    },
+                    onClick = { showAssistantTtsRateDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.volume_up),
+                    title = { Text(stringResource(R.string.assistant_tts_pitch)) },
+                    description = {
+                        Text(
+                            when (assistantTtsPitch) {
+                                0.75f -> stringResource(R.string.tts_pitch_low)
+                                1.25f -> stringResource(R.string.tts_pitch_high)
+                                else -> stringResource(R.string.tts_pitch_normal)
+                            }
+                        )
+                    },
+                    onClick = { showAssistantTtsPitchDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.mic),
+                    title = { Text(stringResource(R.string.test_voice)) },
+                    onClick = {
+                        coroutineScope.launch {
+                            voiceAnnouncer.speak("Hola, soy el asistente de M Music y te voy a avisar qué canción suena.")
+                        }
+                    }
+                ),
             )
         )
 

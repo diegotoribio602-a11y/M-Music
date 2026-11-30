@@ -40,6 +40,7 @@ import com.diego.mmc.constants.SongSortType
 import com.diego.mmc.constants.SongSortTypeKey
 import com.diego.mmc.constants.TopSize
 import com.diego.mmc.db.MusicDatabase
+import com.diego.mmc.db.entities.PlaylistFolderEntity
 import com.diego.mmc.extensions.filterExplicit
 import com.diego.mmc.extensions.filterExplicitAlbums
 import com.diego.mmc.extensions.filterVideoSongs
@@ -293,6 +294,54 @@ constructor(
             .flatMapLatest { (sortType, descending, hideYoutubeShorts) ->
                 database.playlists(sortType, descending).map { it.filterYoutubeShorts(hideYoutubeShorts) }
             }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    // M Music v1.8 (#36): carpetas de listas.
+    val allFolders =
+        database.playlistFolders()
+            .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    fun createFolder(name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            database.query {
+                insert(PlaylistFolderEntity(name = trimmed))
+            }
+        }
+    }
+
+    fun renameFolder(
+        folder: PlaylistFolderEntity,
+        name: String,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed == folder.name) return
+        viewModelScope.launch(Dispatchers.IO) {
+            database.query {
+                update(folder.copy(name = trimmed))
+            }
+        }
+    }
+
+    fun deleteFolder(folder: PlaylistFolderEntity) {
+        viewModelScope.launch(Dispatchers.IO) {
+            database.query {
+                clearPlaylistFolder(folder.id)
+                delete(folder)
+            }
+        }
+    }
+
+    fun movePlaylistToFolder(
+        playlistId: String,
+        folderId: String?,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            database.query {
+                updatePlaylistFolder(playlistId, folderId)
+            }
+        }
+    }
 
     fun sync() {
         viewModelScope.launch(Dispatchers.IO) { syncUtils.syncSavedPlaylists() }
