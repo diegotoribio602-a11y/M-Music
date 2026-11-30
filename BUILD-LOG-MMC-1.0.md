@@ -1,8 +1,13 @@
 # BUILD LOG — M Music 1.0 (fork of Metrolist v13.7.0)
 
-## Status: ✅ v1.6 APK BUILT & VERIFIED — 2026-11-30 ~17:38 UTC (run 17, 46474230951)
+## Status: ✅ v1.7 APK BUILT & VERIFIED — 2026-11-30 ~18:11 UTC (run 18, 46479242998)
 
-- v1.6 APK: `~/workspace/musica-mmc/apk-1.6/app-foss-release.apk`, 27,191,879 bytes
+- v1.7 APK: `~/workspace/musica-mmc/apk-1.7/app-foss-release.apk`, 27,191,883 bytes
+  - MD5 `ceabfd1e36ae7ce6771f974671f65716`, SHA-256 `b8fa5a13324f47163c665d14ee0486d8f3cdd5ba82d7a5f36d95f9c1fde36c6a`
+  - package `com.diego.mmc`, versionCode `8`, versionName `1.7+4306e6a` (base 1.7 + build-commit suffix, upstream convention; commit 4306e6a), label "M Music", compileSdk 37, targetSdk 36
+  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.6)
+  - apksigner verify: exit 0
+- v1.6 APK (previous): `~/workspace/musica-mmc/apk-1.6/app-foss-release.apk`, 27,191,879 bytes
   - MD5 `a7140eb7bb2221338b2c701a20dab474`, SHA-256 `9cb2f66787c7bcd261c0c03d8f99947d58c83e2daa9608ace72a4e6e4a984bd6`
   - package `com.diego.mmc`, versionCode `7`, versionName `1.6+db2a2bd` (base 1.6 + build-commit suffix, upstream convention; commit db2a2bd), label "M Music", compileSdk 37, targetSdk 36
   - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.5)
@@ -72,6 +77,20 @@
 1. **Phone-side diagnosis first (required before any code fix):** capture what `YouTube.library("FEmusic_liked_playlists")` actually returns on Diego's phone — HTTP status (401/403 vs 200-empty) and whether the response contains playlist renderers. Also check: (a) does search work in M Music 1.0? (search = anonymous browse; if it works, browse itself is fine and the failure is auth-specific); (b) is the stored cookie complete (contains SAPISID and `__Secure-3PAPISID`)? These three checks pin the cause.
 2. **Fix candidates:** (a) Upgrade innertubex v0.5.2 → v0.13.2 (latest stable) — the proper fix, brings 3 months of session/auth hardening and a current WEB_REMIX client; effort HIGH (v0.13.x restructured the extraction layer — KMP, new `executeRequest`/`postBounded` internals — the `innertube` wrapper may need API fixes + full regression build). (b) Try a different client for library calls (e.g. ANDROID or TVHTML5_SIMPLY instead of WEB_REMIX) in `YouTube.library()`/`libraryContinuation()` — small change, quick to test on the phone. (c) Wire a PO-token provider into browse (innertubex `browse` accepts a `PoTokenBinding`; the app would need a visitor-bound token for browse) — significant work, and unproven that browse needs it. (d) Regardless of root cause: surface sync failures to the user (visible message instead of silent Timber) and do not stamp `LastFullSyncKey` when a sync fails (today `tryAutoSync` stamps the time when enqueueing, so a failed sync still blocks retry for 30 min).
 3. **NOT done in v1.1:** no speculative sync change was bundled — the v1.1 APK (updater fix) is already built and verified; an unproven sync change could break a good build. The sync fix belongs to v1.2 once the phone diagnosis pins the cause.
+
+## v1.7 — Player auto-opens after EVERY song, including automatic track changes (commit 4306e6a; run 18 ✅ 12m6s)
+
+- Diego's verdict on v1.6 (30 nov 11:49 CST, audio transcribed locally): he DOES want the player to open after every song — "sí quiero que el reproductor se abra... después de cada canción que se abra solo después de cada canción el reproductor". The v1.6 deliberate limit (no re-expand on automatic track changes, to not interrupt him while browsing) is removed at his explicit request.
+- Change (one line, in `app/src/main/kotlin/com/diego/mmc/MainActivity.kt`, `Player.Listener.onMediaItemTransition`): the `reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED` condition was removed. Now ANY transition to a non-null media item calls `playerBottomSheetState.expandSoft()` — user-picked songs (PLAYLIST_CHANGED), automatic advances (AUTO), and repeats (REPEAT) all open the full player.
+- `onIsPlayingChanged` deliberately UNCHANGED: it only fires when the playing state actually changes, so it never fires on an automatic track change (playback continues); it still expands only when the sheet is DISMISSED (e.g. resumed from the notification). Expanding there whenever collapsed would also pop the player open when Diego merely presses play on the mini player to resume — not what he asked for.
+- Nothing else touched: navigation, search, downloads, labels, updater, sync — all as in v1.6.
+- Version: versionCode 7 → 8, versionName "1.6" → "1.7" in `app/build.gradle.kts` (the `+4306e6a` suffix is the build-commit, upstream convention).
+- Build: GitHub Actions run 18 (46479242998) ✅ GREEN in 12m6s (17:58:48Z → ~18:11Z). Key and secrets NOT touched. No GitHub release created for M-Music, nothing uploaded to Drive, nothing delivered to Diego — delivery is the parent's job.
+- APK verified: `apk-1.7/app-foss-release.apk`, 27,191,883 bytes, MD5 `ceabfd1e36ae7ce6771f974671f65716`, SHA-256 `b8fa5a13324f47163c665d14ee0486d8f3cdd5ba82d7a5f36d95f9c1fde36c6a`, package `com.diego.mmc`, versionCode 8, versionName `1.7+4306e6a`, label "M Music", compileSdk 37, same cert, apksigner verify exit 0.
+
+### Still UNVERIFIED (needs Diego's phone)
+- That the full player now opens after EVERY song, including when one ends and the next starts by itself.
+- That v1.7 over v1.6 keeps settings (cert verified, not phone-installed).
 
 ## v1.6 — Download button in the full player + player opens automatically when music starts (commit db2a2bd; run 17 ✅ ~7m)
 
