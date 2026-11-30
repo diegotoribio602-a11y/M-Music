@@ -49,6 +49,19 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > mmc-release.keystore
           printf 'storePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > mmc-signing.properties
 
+      - name: Verify restored keystore (diagnostic)
+        env:
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ls -l mmc-release.keystore
+          sha256sum mmc-release.keystore
+          echo "--- store password + alias check ---"
+          "$JAVA_HOME/bin/keytool" -list -keystore mmc-release.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" 2>&1 | head -5
+          echo "--- key password check ---"
+          "$JAVA_HOME/bin/keytool" -list -keystore mmc-release.keystore -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" -keypass "$KEY_PASSWORD" -v 2>&1 | grep -i "Entry type" || echo "KEY READ FAILED"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
