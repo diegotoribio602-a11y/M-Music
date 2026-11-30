@@ -80,7 +80,7 @@ class OfflineListeningWorker(
                 EntryPointAccessors.fromApplication(applicationContext, BackgroundWorkEntryPoint::class.java)
             val topSongs =
                 entryPoint.database().songs(SongSortType.PLAY_TIME, true).first().take(20)
-            topSongs.forEach { entryPoint.downloadUtil().download(it.song) }
+            topSongs.forEach { entryPoint.downloadUtil().download(it) }
             Timber.tag("OfflineListening").i("Scheduled offline listening: ${topSongs.size} songs queued")
             Result.success()
         } catch (e: Exception) {

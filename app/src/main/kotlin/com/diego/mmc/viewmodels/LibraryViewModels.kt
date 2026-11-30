@@ -715,17 +715,17 @@ private data class SmartPlaylistRule(
     val keywords: List<String>,
 ) {
     fun matches(song: Song): Boolean {
-        val title = normalizeForSearch(song.song.title)
-        val artists = song.artists.map { normalizeForSearch(it.name) }
+        val title = song.song.title.normalizeForSearch()
+        val artists = song.artists.map { it.name.normalizeForSearch() }
         if (likedOnly && !song.song.liked) return false
         if (notPlayed && song.song.totalPlayTime != 0L) return false
         if (downloaded && song.song.dateDownload == null) return false
         if (shortOnly && song.song.duration !in 0..<180) return false
         if (longOnly && song.song.duration <= 300) return false
-        if (artist != null && artists.none { it.contains(normalizeForSearch(artist)) }) return false
+        if (artist != null && artists.none { it.contains(artist.normalizeForSearch()) }) return false
         if (keywords.isNotEmpty()) {
             val haystack = title + " " + artists.joinToString(" ")
-            if (keywords.any { keyword -> !haystack.contains(normalizeForSearch(keyword)) }) return false
+            if (keywords.any { keyword -> !haystack.contains(keyword.normalizeForSearch()) }) return false
         }
         return true
     }
