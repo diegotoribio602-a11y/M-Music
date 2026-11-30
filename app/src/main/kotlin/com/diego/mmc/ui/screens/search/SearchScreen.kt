@@ -5,6 +5,9 @@
 
 package com.diego.mmc.ui.screens.search
 
+import android.content.Context
+import android.util.Log
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.asPaddingValues
@@ -38,10 +41,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -83,24 +89,44 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val view = LocalView.current
+    val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
     val isPlayerExpanded = LocalIsPlayerExpanded.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val lazyListState = rememberLazyListState()
     var isHandlingScrollToTop by remember { mutableStateOf(false) }
+    var isSearchFieldFocused by remember { mutableStateOf(false) }
+
+    // Show the keyboard for the search field. The Compose controller alone is
+    // not enough: it can be null / not ready yet, and show() is a no-op when
+    // the field has no input connection, so fall back to InputMethodManager
+    // posted on the view, which runs after the IME connection is ready.
+    fun showKeyboard() {
+        keyboardController?.show()
+        view.postDelayed({
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+        }, 150)
+    }
 
     val scrollToTopCount by savedStateHandle.getStateFlow("scrollToTopCount", 0).collectAsStateWithLifecycle(initialValue = 0)
 
     var lastHandledCount by rememberSaveable { mutableIntStateOf(0) }
+    // Request focus (and the keyboard) when entering Search, retrying until
+    // the field actually has focus. The old code tried once, 100 ms after
+    // entry: the navigation transition may still be running and, with a
+    // screen reader active, focus timing is unpredictable, so that one-shot
+    // request silently missed (requestFocus() fails without throwing, and the
+    // empty catch hid nothing) and the keyboard never opened.
     LaunchedEffect(Unit) {
-        if (!isPlayerExpanded) {
-            kotlinx.coroutines.delay(100)
-            try {
-                focusRequester.requestFocus()
-                keyboardController?.show()
-            } catch (e: Exception) {
-            }
+        if (isPlayerExpanded) return@LaunchedEffect
+        repeat(10) {
+            kotlinx.coroutines.delay(120)
+            focusRequester.requestFocus()
+            if (isSearchFieldFocused) return@LaunchedEffect
         }
+        Log.w("SearchScreen", "Search field never gained focus after 10 attempts")
     }
     LaunchedEffect(scrollToTopCount) {
         if (scrollToTopCount > lastHandledCount) {
@@ -112,11 +138,9 @@ fun SearchScreen(
             if (!isPlayerExpanded) {
                 focusManager.clearFocus(force = true)
                 kotlinx.coroutines.delay(50)
-                try {
-                    focusRequester.requestFocus()
-                    keyboardController?.show()
-                } catch (e: Exception) {
-                }
+                // The onFocusChanged handler below shows the keyboard once
+                // focus lands on the field; no separate show() call needed.
+                focusRequester.requestFocus()
             }
 
             kotlinx.coroutines.delay(500)
@@ -190,7 +214,20 @@ fun SearchScreen(
                             modifier =
                                 Modifier
                                     .weight(1f)
-                                    .focusRequester(focusRequester),
+                                    .focusRequester(focusRequester)
+                                    // Show the keyboard whenever the field gains focus,
+                                    // however focus got there: the auto-request on entry
+                                    // or the user tapping the field (including a
+                                    // screen reader's double-tap, which performs a
+                                    // click on the field). Without this, a missed
+                                    // one-shot focus request meant the keyboard never
+                                    // opened at all.
+                                    .onFocusChanged { focusState ->
+                                        isSearchFieldFocused = focusState.isFocused
+                                        if (focusState.isFocused) {
+                                            showKeyboard()
+                                        }
+                                    },
                             textStyle =
                                 TextStyle(
                                     color = MaterialTheme.colorScheme.onSurface,
