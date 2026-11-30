@@ -2,12 +2,18 @@
 
 val useMavenLocalInnerTubeX = providers.gradleProperty("useMavenLocalInnerTubeX").isPresent
 
+// Local repo (populated by tools/resolve-deps.py via curl) exists ONLY in
+// the sandbox, where Java TCP is blocked so Gradle cannot download
+// anything. On GitHub Actions (and anywhere online) it does not exist and
+// is skipped, so dependencies resolve from the remote repos.
+val localRepoDir = file("local-repo")
+val hasLocalRepo = localRepoDir.exists()
+
 pluginManagement {
     repositories {
-        // Local repo (populated by tools/resolve-deps.py via curl): the
-        // sandbox blocks Java TCP, so Gradle cannot download anything.
-        // Checked FIRST; remote repos below are unreachable from the JVM.
-        maven { url = uri("file:///home/hatch/workspace/musica-mmc/local-repo") }
+        if (hasLocalRepo) {
+            maven { url = uri(localRepoDir) }
+        }
         mavenLocal()
         google()
         mavenCentral()
@@ -19,27 +25,23 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
 
     repositories {
-        // Local repo first (see pluginManagement above).
-        maven { url = uri("file:///home/hatch/workspace/musica-mmc/local-repo") }
-        // Local repo FIRST for the innertubex modules: the exclusiveContent
-        // below restricts them to JitPack only, which the JVM cannot reach,
-        // so without this Gradle would never consult the local repo for them.
-        // (Local must come before the JitPack block: Gradle tries the
-        // matching exclusive repositories in declaration order.)
+        if (hasLocalRepo) {
+            maven { url = uri(localRepoDir) }
+        }
+        // innertubex modules: from the local repo when it exists (sandbox),
+        // otherwise from JitPack (upstream behaviour, works on GitHub Actions).
         exclusiveContent {
-            forRepository {
-                maven { url = uri("file:///home/hatch/workspace/musica-mmc/local-repo") }
+            forRepositories {
+                if (hasLocalRepo) {
+                    maven { url = uri(localRepoDir) }
+                }
+                maven { url = uri("https://jitpack.io") }
             }
             filter {
                 includeGroup("com.github.MetrolistGroup.innertubex")
                 includeGroup("com.github.MetrolistGroup")
             }
         }
-        // NOTE: the upstream JitPack exclusiveContent block for innertubex
-        // is disabled here: JitPack is unreachable from the JVM in this
-        // sandbox (Java TCP is blocked), and the local-repo exclusiveContent
-        // above already serves those modules. Keeping both blocks made
-        // Gradle report innertubex as unresolvable in offline mode.
         google()
         mavenCentral()
         maven { setUrl("https://jitpack.io") }

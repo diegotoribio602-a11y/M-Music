@@ -6,8 +6,10 @@ plugins {
 
 buildscript {
     repositories {
-        // Local repo first: the sandbox blocks Java TCP (see settings).
-        maven { setUrl("file:///home/hatch/workspace/musica-mmc/local-repo") }
+        // Local repo only in the sandbox (see settings.gradle.kts).
+        if (file("local-repo").exists()) {
+            maven { url = uri(file("local-repo")) }
+        }
         google()
         mavenCentral()
         maven { setUrl("https://jitpack.io") }
