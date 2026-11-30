@@ -1,12 +1,15 @@
 # BUILD LOG — M Music 1.0 (fork of Metrolist v13.7.0)
 
-## Status: ✅ APK BUILT & VERIFIED — 2026-11-30 ~13:08 UTC (run 11)
+## Status: ✅ v1.2 APK BUILT & VERIFIED — 2026-11-30 ~14:40 UTC (run 13, 46439922700)
 
-- APK: `~/workspace/musica-mmc/apk-1.0/app-foss-release.apk`, 27,188,435 bytes
-  - MD5 `cc765398e652720665f89a6558dd1036`, SHA-256 `24b4aa3924281a14a7a7fcfb05dd5403be7ffa7a7aa40568ea61a6c299b66214`
-  - package `com.diego.mmc`, versionCode `1`, versionName `1.0+982547c` (base 1.0 + build-commit suffix, upstream convention; commit 982547c), label "M Music", compileSdk 37, targetSdk 36
-  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key)
+- v1.2 APK: `~/workspace/musica-mmc/apk-1.2/app-foss-release.apk`, 27,182,287 bytes
+  - MD5 `e012dede7345b913ab234ba4fb2019fc`, SHA-256 `141bd0dc8b871260bb03f6b1720a29b75cc762d1238fb92b02a841fd306e50c4`
+  - package `com.diego.mmc`, versionCode `3`, versionName `1.2+9f7297f` (base 1.2 + build-commit suffix, upstream convention; commit 9f7297f), label "M Music", compileSdk 37, targetSdk 36
+  - Signed v2 scheme; cert SHA-256 `61:10:12:D0:29:C3:7E:3F:80:3C:1B:F1:DB:A6:E8:C7:C9:47:62:41:F4:C9:B6:BD:97:D0:30:8B:57:1C:F9:31` (matches the persistent key — installs over v1.1)
   - apksigner verify: exit 0
+- v1.1 APK (previous): `~/workspace/musica-mmc/apk-1.1/app-foss-release.apk`, 27,182,283 bytes, MD5 `10a9abcce93c84bc96f081dfeb4c2fab`, versionCode `2`, versionName `1.1+ca54426`, same key, apksigner verify exit 0 (run 12, 46432008334, 9m29s).
+- v1.0 APK (previous): `~/workspace/musica-mmc/apk-1.0/app-foss-release.apk`, 27,188,435 bytes, MD5 `cc765398e652720665f89a6558dd1036`, versionCode `1`, versionName `1.0+982547c`, same key, apksigner verify exit 0 (run 11, 46424125437, 7m22s).
+- NO GitHub release created for M-Music (per instruction); the parent verifies and delivers.
 - The local sandbox Gradle loopback block is still present (see "Blocker" below) — the APK was built on GitHub Actions instead. The code is ready; the blocker is a sandbox permission, not the code. See "Blocker" below for the exact cause and remedy.
 
 - App label: **M Music** (not MMC — corrected by Diego 16:51 CST 2026-11-29)
@@ -27,6 +30,57 @@
     (settings.gradle.kts); no network downloads needed for the build itself.
   - NOTE: the Gradle client runs as root, so its user home is /root/.gradle (not
     /home/hatch/.gradle). Daemon logs live in /root/.gradle/daemon/9.7.0/.
+
+## v1.1 — Updater fix (commit ca54426, run 12 ✅ 9m29s)
+
+**Bug (Diego, 2026-11-30 07:43 CST):** M Music 1.0 showed "Nueva versión disponible" and installed the ORIGINAL Metrolist, not M Music. Root cause verified: `Updater.kt` pointed at `https://api.github.com/repos/MetrolistGroup/Metrolist` (and `Metrolist-KMP`); since M Music is version 1.0 vs upstream 13.7.x, it always offered an "update" to the original.
+
+**Changes (`app/src/main/kotlin/com/diego/mmc/utils/Updater.kt`, `MainActivity.kt`, `app/build.gradle.kts`, `UpdaterTest.kt`, workflow):**
+- `GITHUB_API_BASE` → `https://api.github.com/repos/diegotoribio602-a11y/M-Music`. KMP check removed entirely (`KMP_LATEST_RELEASE_URL`, `KMP_APK_NAME`, `parseKmpRelease`, `getLatestKmpRelease` deleted; the `getLatestKmpRelease` call in `MainActivity.kt` removed — only the standalone update applies now).
+- No-releases case handled gracefully: `getLatestRelease()` now returns `Result<ReleaseInfo?>` — a 404 from `releases/latest` returns success-with-null (no update, no error) instead of a thrown exception; `getAllReleases()` returns an empty list on 404. `checkForUpdate()` maps null → `(null, false)`. The repo has no releases yet, so v1.1 shows no update and no error.
+- `versionName` is now derived from the release **tag** (`tag_name` minus `v`), not the release title — titles like "M Music 1.1" do not parse as versions and `compareVersions` would never offer the update. `description` uses `optString("body")` (a null body no longer throws).
+- Asset names: `M-Music.apk` / `M-Music-<version>.apk` and the CI artifact `app-foss-release.apk` now resolve to `universal`/`foss` (the single universal FOSS APK; `BuildConfig.ARCHITECTURE` is `"universal"`). Previously `app-foss-release.apk` parsed as arch `"foss"` and never matched, so even a correct release would have offered no download URL. The old `Metrolist.apk` names no longer resolve.
+- `parseAssets` changed `private` → `internal` so the rewritten `UpdaterTest.kt` covers it (M-Music asset, CI artifact, Metrolist names ignored, download-URL resolution for the current variant, version comparison). The old KMP test was removed (it tested the deleted function).
+- Version bump: versionCode `1` → `2`, versionName `1.0` → `1.1` (build-commit suffix `+ca54426` applied by the workflow, same convention as v1.0). Workflow artifact renamed `M-Music-1.0` → `M-Music-1.1`.
+- Run 12 (46432008334, push of ca54426) ✅ GREEN in 9m29s. APK downloaded to `apk-1.1/` and verified (see Status).
+
+## v1.1 — Library sync diagnosis: YouTube Music playlists do not appear (Diego, 2026-11-30 07:56 CST)
+
+**Symptom:** Diego signed into M Music 1.0 with his Google account and his own YouTube Music playlists do NOT appear — neither in Cuenta → Listas nor in Biblioteca → Listas. They DO appear in the official YouTube Music app and in Mili Music. The SAME failure happened in SimpMusic (the beta app that was plan B as the base — that is why Metrolist was chosen instead).
+
+**What was verified in code (no guessing):**
+- Both places use the SAME call: `YouTube.library("FEmusic_liked_playlists")` (`AccountViewModel.loadPlaylists()` and `SyncUtils.executeSyncSavedPlaylists()`), which calls `innerTube.browse(client = WEB_REMIX, browseId, setLogin = true)` in innertubex v0.5.2. A single point of failure.
+- Sync DOES run automatically: `HomeViewModel.init` and manual refresh call `SyncUtils.tryAutoSync()` (gated on: logged in = `SAPISID` in the stored cookie, sync enabled — default on, internet, and a 30-min cooldown since the last full sync). `LibraryViewModels.refresh()` calls `performFullSyncSuspend()` (bypasses the cooldown). So "sync never runs" is NOT the cause.
+- **Every failure is silent:** sync errors are only `Timber.e` (logcat); `AccountViewModel` failures go to `reportException()`, which is just `printStackTrace()`. And `YouTube.library()` returns `LibraryPage(items = emptyList())` when the response has no known renderer — treated as a SUCCESS with zero items. A failed/empty library fetch looks exactly like "no playlists" to the user, with no error anywhere.
+- **The browse request carries NO PO token** (verified by inspecting the innertubex v0.5.2 bytecode: `poToken` appears only in the player path, never in `browse`). What an authenticated WEB_REMIX browse sends: POST `music.youtube.com/youtubei/v1/browse` with `X-YouTube-Client-Name/Version` (client version from July 2026 in v0.5.2), `X-Goog-Visitor-Id`, the stored cookie, `X-Goog-AuthUser`, and `Authorization: SAPISIDHASH …` (computed from the SAPISID cookie). Body context carries `dataSyncId` when logged in.
+- The app's own PO-token generator (`PoTokenGenerator`, WebView BotGuard) is wired ONLY into video playback (`InnerTubeXPlayer.getPoToken`), never into browse/library requests.
+- **The stack is ~3 months stale:** Metrolist v13.7.0 (2026-09-07, maintenance mode) + innertubex v0.5.2 (2026-09-02). Upstream innertubex is now v0.13.2 (2026-11-27) with 3 months of session/auth hardening; Metrolist 14.0.x (KMP rewrite) shipped 2026-11-14/19. The `browse()` shape is unchanged between v0.5.2 and v0.13.2 (no PO token on browse in either), so the fix is not a one-line browse change.
+- The local-repo `innertubex-v0.5.2.jar` is a 284-byte stub (MANIFEST only); the real classes are in `innertubex-android-v0.5.2.aar` (1,728,462 bytes, 741 classes) — already noted for v1.0.
+
+**Most probable cause:** the clean v13.7.0 + innertubex v0.5.2 authenticated WEB_REMIX browse is rejected by YouTube's current InnerTube (Nov 2026) — or returns an empty/logged-out response — because the client version is stale (July 2026) and/or the request lacks the current session/attestation material YouTube now expects for authenticated WEB clients. The failure is silent by design (see above), so it surfaces only as "no lists". Mili Music works because Estiben actively maintains his fork against YouTube's current behavior (newer InnerTube layer / fixes — closed source, so the exact difference cannot be verified, only inferred). SimpMusic failing too shows the common factor is InnerTube + authentication, not Metrolist code as such.
+
+**What it would take to fix (in order):**
+1. **Phone-side diagnosis first (required before any code fix):** capture what `YouTube.library("FEmusic_liked_playlists")` actually returns on Diego's phone — HTTP status (401/403 vs 200-empty) and whether the response contains playlist renderers. Also check: (a) does search work in M Music 1.0? (search = anonymous browse; if it works, browse itself is fine and the failure is auth-specific); (b) is the stored cookie complete (contains SAPISID and `__Secure-3PAPISID`)? These three checks pin the cause.
+2. **Fix candidates:** (a) Upgrade innertubex v0.5.2 → v0.13.2 (latest stable) — the proper fix, brings 3 months of session/auth hardening and a current WEB_REMIX client; effort HIGH (v0.13.x restructured the extraction layer — KMP, new `executeRequest`/`postBounded` internals — the `innertube` wrapper may need API fixes + full regression build). (b) Try a different client for library calls (e.g. ANDROID or TVHTML5_SIMPLY instead of WEB_REMIX) in `YouTube.library()`/`libraryContinuation()` — small change, quick to test on the phone. (c) Wire a PO-token provider into browse (innertubex `browse` accepts a `PoTokenBinding`; the app would need a visitor-bound token for browse) — significant work, and unproven that browse needs it. (d) Regardless of root cause: surface sync failures to the user (visible message instead of silent Timber) and do not stamp `LastFullSyncKey` when a sync fails (today `tryAutoSync` stamps the time when enqueueing, so a failed sync still blocks retry for 30 min).
+3. **NOT done in v1.1:** no speculative sync change was bundled — the v1.1 APK (updater fix) is already built and verified; an unproven sync change could break a good build. The sync fix belongs to v1.2 once the phone diagnosis pins the cause.
+
+## v1.2 — Search keyboard does not open (commit 9f7297f, run 13 ✅ ~9m)
+
+**Bug (Diego, 2026-11-30 08:28 CST, on v1.1):** the YouTube Music playlists NOW appear (good news — the sync works, only delayed; see note below), but when he taps Buscar the keyboard does NOT open and the edit box does not open for typing. He cannot search at all. Diego uses a screen reader (Jieshuo / Tiflo Voz), so focus + keyboard with a screen reader active is part of the problem.
+
+**Root cause (verified in `SearchScreen.kt`):** the only text field is the `BasicTextField` in the TopAppBar of `SearchScreen` (Online/LocalSearchScreen have no field of their own — they only hide the keyboard). On entry, `LaunchedEffect(Unit)` tried ONCE, 100 ms after entry: `focusRequester.requestFocus()` + `keyboardController?.show()`, inside an empty `catch (e: Exception) {}`. At 100 ms the navigation transition may still be running and the field may not be laid out yet, so `requestFocus()` fails SILENTLY (it does not throw — the empty catch hid nothing). `keyboardController?.show()` is then a no-op because the field has no input focus and no IME connection. Nothing ever retried, and nothing reacted when the field DID gain focus (e.g. by tap), so the keyboard never opened — on entry or on tap. With a screen reader active, focus timing is even less predictable, so the one-shot attempt is especially fragile. `keyboardController` was also captured once at composition; if the IME controller was not ready yet, `show()` was a no-op with no fallback.
+
+**Changes (`app/src/main/kotlin/com/diego/mmc/ui/screens/search/SearchScreen.kt` only; updater and sync untouched):**
+- Track real focus state: `Modifier.onFocusChanged` on the `BasicTextField` sets `isSearchFieldFocused` and, whenever the field GAINS focus — however focus got there (auto-request on entry, user tap, or a screen reader's double-tap which performs a click on the field) — calls `showKeyboard()`.
+- `showKeyboard()`: `keyboardController?.show()` PLUS an `InputMethodManager` fallback (`imm.showSoftInput(view, SHOW_IMPLICIT)`, posted on the view with 150 ms delay so it runs after the IME connection is ready), covering the case where the Compose controller is null/not ready.
+- Entry focus is now a retry loop: `LaunchedEffect(Unit)` requests focus up to 10 times, 120 ms apart, stopping as soon as the field reports focused; if it never lands, one `Log.w("SearchScreen", ...)` (no more silent empty catch).
+- The scroll-to-top `LaunchedEffect(scrollToTopCount)` no longer calls `keyboardController?.show()` itself — it just requests focus and the `onFocusChanged` handler shows the keyboard once focus lands (same mechanism, no duplicate path).
+- Version bump: versionCode `2` → `3`, versionName `1.1` → `1.2` (build-commit suffix `+9f7297f` applied by the workflow). Workflow artifact renamed `M-Music-1.1` → `M-Music-1.2`.
+- Run 13 (46439922700, push of 9f7297f) ✅ GREEN. First artifact download failed once with a transient EOF from the blob store; retry succeeded. APK downloaded to `apk-1.2/` and verified (see Status).
+
+**Note on the library sync (v1.1 diagnosis superseded by the phone result):** Diego confirmed on v1.1 that his playlists NOW appear. The sync DOES work — it was delayed (30-min cooldown / auto-sync timing), not broken. So the sync was NOT touched in v1.2 and the innertubex upgrade / client change from the v1.1 diagnosis is NOT needed unless a real sync failure shows up again. The silent-failure concerns from the diagnosis (errors only in logcat, empty library treated as success) remain true in code but did not block Diego in practice.
+
+**Still UNVERIFIED (needs Diego's phone):** that entering Buscar now opens the keyboard and the field accepts typing (with Jieshuo/Tiflo Voz active); that tapping the field after dismissing the keyboard re-opens it; that the v1.2 install over v1.1 keeps settings (cert verified, not phone-installed); that the updater still offers nothing while the repo has no releases (v1.1 behaviour, unchanged).
 
 ## What changed (rename only + two fixes)
 
