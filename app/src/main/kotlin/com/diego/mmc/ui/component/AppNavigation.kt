@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -79,27 +80,33 @@ fun AppNavigationRail(
             val isSearchItem = screen == Screens.Search && onSearchLongClick != null
             val isHomeHoldItem = screen == Screens.Home && onHomeLongHold != null
             val interactionSource = remember { MutableInteractionSource() }
+            // Shared with onClick: a screen reader's double-tap performs an
+            // accessibility click, which emits NO PressInteraction — so
+            // navigation must happen in onClick, not in the
+            // PressInteraction.Release handler. Before v1.5, tapping
+            // "Buscar" with a screen reader did nothing at all and the user
+            // stayed on Home (the Release handler never fired for them).
+            // The flag suppresses the onClick navigation right after a
+            // long press fired its own action.
+            val longPressFired = remember { mutableStateOf(false) }
 
-            // Long press detection using InteractionSource
+            // Long press detection using InteractionSource (touch only)
             if (isSearchItem || isHomeHoldItem) {
                 LaunchedEffect(interactionSource) {
-                    var isLongClick = false
                     interactionSource.interactions.collectLatest { interaction ->
                         when (interaction) {
                             is PressInteraction.Press -> {
-                                isLongClick = false
+                                longPressFired.value = false
                                 delay(if (isHomeHoldItem) 15_000L else viewConfiguration.longPressTimeoutMillis)
-                                isLongClick = true
+                                longPressFired.value = true
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 if (isHomeHoldItem) onHomeLongHold.invoke() else onSearchLongClick?.invoke()
                             }
                             is PressInteraction.Release -> {
-                                if (!isLongClick) {
-                                    onItemClick(screen, currentIsSelected)
-                                }
+                                // Navigation is via onClick now (see below).
                             }
                             is PressInteraction.Cancel -> {
-                                isLongClick = false
+                                longPressFired.value = false
                             }
                         }
                     }
@@ -109,10 +116,12 @@ fun AppNavigationRail(
             NavigationRailItem(
                 selected = isSelected,
                 onClick = {
-                    if (!isSearchItem && !isHomeHoldItem) {
+                    if (longPressFired.value) {
+                        // A long press just fired its action; don't navigate too.
+                        longPressFired.value = false
+                    } else {
                         onItemClick(screen, currentIsSelected)
                     }
-                    // Long presses are handled via InteractionSource
                 },
                 interactionSource = interactionSource,
                 icon = {
@@ -161,27 +170,33 @@ fun AppNavigationBar(
             val isSearchItem = screen == Screens.Search && onSearchLongClick != null
             val isHomeHoldItem = screen == Screens.Home && onHomeLongHold != null
             val interactionSource = remember { MutableInteractionSource() }
+            // Shared with onClick: a screen reader's double-tap performs an
+            // accessibility click, which emits NO PressInteraction — so
+            // navigation must happen in onClick, not in the
+            // PressInteraction.Release handler. Before v1.5, tapping
+            // "Buscar" with a screen reader did nothing at all and the user
+            // stayed on Home (the Release handler never fired for them).
+            // The flag suppresses the onClick navigation right after a
+            // long press fired its own action.
+            val longPressFired = remember { mutableStateOf(false) }
 
-            // Long press detection using InteractionSource
+            // Long press detection using InteractionSource (touch only)
             if (isSearchItem || isHomeHoldItem) {
                 LaunchedEffect(interactionSource) {
-                    var isLongClick = false
                     interactionSource.interactions.collectLatest { interaction ->
                         when (interaction) {
                             is PressInteraction.Press -> {
-                                isLongClick = false
+                                longPressFired.value = false
                                 delay(if (isHomeHoldItem) 15_000L else viewConfiguration.longPressTimeoutMillis)
-                                isLongClick = true
+                                longPressFired.value = true
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                 if (isHomeHoldItem) onHomeLongHold.invoke() else onSearchLongClick?.invoke()
                             }
                             is PressInteraction.Release -> {
-                                if (!isLongClick) {
-                                    onItemClick(screen, currentIsSelected)
-                                }
+                                // Navigation is via onClick now (see below).
                             }
                             is PressInteraction.Cancel -> {
-                                isLongClick = false
+                                longPressFired.value = false
                             }
                         }
                     }
@@ -191,10 +206,12 @@ fun AppNavigationBar(
             NavigationBarItem(
                 selected = isSelected,
                 onClick = {
-                    if (!isSearchItem && !isHomeHoldItem) {
+                    if (longPressFired.value) {
+                        // A long press just fired its action; don't navigate too.
+                        longPressFired.value = false
+                    } else {
                         onItemClick(screen, currentIsSelected)
                     }
-                    // Long presses are handled via InteractionSource
                 },
                 interactionSource = interactionSource,
                 icon = {

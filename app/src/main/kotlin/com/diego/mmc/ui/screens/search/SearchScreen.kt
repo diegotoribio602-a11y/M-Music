@@ -12,21 +12,23 @@ import android.widget.Toast
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -57,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -298,117 +301,7 @@ fun SearchScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // Material3 TextField, not a bare BasicTextField: it
-                        // brings the full IME integration (focus, input
-                        // connection, keyboard handling) that BasicTextField
-                        // leaves to the caller. Its placeholder is the
-                        // accessible name — a forced contentDescription on
-                        // an editable field can mask the text the user
-                        // types from the screen reader, so none is set
-                        // here (v1.3 set one and the keyboard still never
-                        // opened).
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            interactionSource = searchFieldInteractionSource,
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .focusRequester(focusRequester)
-                                    // Show the keyboard whenever the field gains focus,
-                                    // however focus got there: the auto-request on entry
-                                    // or the user tapping the field (including a
-                                    // screen reader's double-tap, which performs a
-                                    // click on the field). Without this, a missed
-                                    // one-shot focus request meant the keyboard never
-                                    // opened at all.
-                                    .onFocusChanged { focusState ->
-                                        isSearchFieldFocused = focusState.isFocused
-                                        if (focusState.isFocused) {
-                                            showKeyboard()
-                                        }
-                                    },
-                            textStyle =
-                                TextStyle(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    fontSize = 16.sp,
-                                ),
-                            placeholder = { Text(text = searchHint) },
-                            singleLine = true,
-                            keyboardOptions =
-                                KeyboardOptions(
-                                    imeAction = ImeAction.Search,
-                                ),
-                            keyboardActions =
-                                KeyboardActions(
-                                    onSearch = { onSearch(query.text) },
-                                ),
-                            colors =
-                                TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    disabledContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    cursorColor = MaterialTheme.colorScheme.primary,
-                                ),
-                        )
-
-                        Row {
-                            // Explicit fallback: if the keyboard still does
-                            // not open when the field is tapped, this button
-                            // forces it open as an explicit user request
-                            // (SHOW_FORCED) and reports it if even that
-                            // fails, instead of failing silently.
-                            TextButton(onClick = { openKeyboardExplicit() }) {
-                                Text(text = stringResource(R.string.open_keyboard))
-                            }
-                            if (query.text.isNotEmpty()) {
-                                IconButton(onClick = { query = TextFieldValue("") }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.close),
-                                        contentDescription = stringResource(R.string.clear_search),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = {
-                                    searchSource =
-                                        if (searchSource == SearchSource.ONLINE) {
-                                            SearchSource.LOCAL
-                                        } else {
-                                            SearchSource.ONLINE
-                                        }
-                                },
-                            ) {
-                                Icon(
-                                    painter =
-                                        painterResource(
-                                            when (searchSource) {
-                                                SearchSource.LOCAL -> R.drawable.library_music
-                                                SearchSource.ONLINE -> R.drawable.language
-                                            },
-                                        ),
-                                    contentDescription =
-                                        stringResource(
-                                            when (searchSource) {
-                                                // Tapping switches to the other source.
-                                                SearchSource.LOCAL -> R.string.search_yt_music
-                                                SearchSource.ONLINE -> R.string.search_library
-                                            },
-                                        ),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                },
+                title = { Text(text = stringResource(R.string.search)) },
                 navigationIcon = {
                     IconButton(onClick = { navController.navigateUp() }) {
                         Icon(
@@ -426,37 +319,162 @@ fun SearchScreen(
         },
         containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background,
     ) { paddingValues ->
-        Box(
+        Column(
             modifier =
                 Modifier
                     .padding(top = paddingValues.calculateTopPadding())
                     .fillMaxSize(),
         ) {
-            when (searchSource) {
-                SearchSource.LOCAL -> {
-                    LocalSearchScreen(
-                        query = query.text,
-                        onDismiss = { navController.navigateUp() },
-                        pureBlack = pureBlack,
-                    )
+            // Search controls live in the main content, not in the
+            // TopAppBar: the TopAppBar title row is cramped and can fall
+            // outside a screen reader's swipe traversal, so the field
+            // and the "Abrir teclado" button were invisible to Diego
+            // in v1.4 even though the code was there. Here they are in
+            // the normal content flow, first in traversal order.
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Material3 TextField, not a bare BasicTextField: it
+                // brings the full IME integration (focus, input
+                // connection, keyboard handling). Its placeholder is
+                // the accessible name — a forced contentDescription
+                // on an editable field can mask the typed text from
+                // the screen reader, so none is set here.
+                TextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    interactionSource = searchFieldInteractionSource,
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .focusRequester(focusRequester)
+                            // Show the keyboard whenever the field gains focus,
+                            // however focus got there: the auto-request on entry
+                            // or the user tapping the field (including a
+                            // screen reader's double-tap, which performs a
+                            // click on the field). Without this, a missed
+                            // one-shot focus request meant the keyboard never
+                            // opened at all.
+                            .onFocusChanged { focusState ->
+                                isSearchFieldFocused = focusState.isFocused
+                                if (focusState.isFocused) {
+                                    showKeyboard()
+                                }
+                            },
+                    textStyle =
+                        TextStyle(
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 16.sp,
+                        ),
+                    placeholder = { Text(text = searchHint) },
+                    singleLine = true,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            imeAction = ImeAction.Search,
+                        ),
+                    keyboardActions =
+                        KeyboardActions(
+                            onSearch = { onSearch(query.text) },
+                        ),
+                    colors =
+                        TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            disabledContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            cursorColor = MaterialTheme.colorScheme.primary,
+                        ),
+                )
+                if (query.text.isNotEmpty()) {
+                    IconButton(onClick = { query = TextFieldValue("") }) {
+                        Icon(
+                            painter = painterResource(R.drawable.close),
+                            contentDescription = stringResource(R.string.clear_search),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
-
-                SearchSource.ONLINE -> {
-                    OnlineSearchScreen(
-                        query = query.text,
-                        onQueryChange = { query = it },
-                        onSearch = onSearchFromSuggestion,
-                        onDismiss = { /* Don't dismiss when searching from suggestions */ },
-                        pureBlack = pureBlack,
+                IconButton(
+                    onClick = {
+                        searchSource =
+                            if (searchSource == SearchSource.ONLINE) {
+                                SearchSource.LOCAL
+                            } else {
+                                SearchSource.ONLINE
+                            }
+                    },
+                ) {
+                    Icon(
+                        painter =
+                            painterResource(
+                                when (searchSource) {
+                                    SearchSource.LOCAL -> R.drawable.library_music
+                                    SearchSource.ONLINE -> R.drawable.language
+                                },
+                            ),
+                        contentDescription =
+                            stringResource(
+                                when (searchSource) {
+                                    // Tapping switches to the other source.
+                                    SearchSource.LOCAL -> R.string.search_yt_music
+                                    SearchSource.ONLINE -> R.string.search_library
+                                },
+                            ),
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
 
-            HideOnScrollFAB(
-                lazyListState = lazyListState,
-                icon = R.drawable.mic,
-                onClick = { navController.navigate("recognition") },
-            )
+            // Big, easy-to-find "Abrir teclado" button: forces the
+            // keyboard open as an explicit user request (SHOW_FORCED)
+            // and reports it if even that fails, instead of failing
+            // silently.
+            Button(
+                onClick = { openKeyboardExplicit() },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .height(56.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.open_keyboard),
+                    fontSize = 18.sp,
+                )
+            }
+
+            Box(modifier = Modifier.weight(1f)) {
+                when (searchSource) {
+                    SearchSource.LOCAL -> {
+                        LocalSearchScreen(
+                            query = query.text,
+                            onDismiss = { navController.navigateUp() },
+                            pureBlack = pureBlack,
+                        )
+                    }
+
+                    SearchSource.ONLINE -> {
+                        OnlineSearchScreen(
+                            query = query.text,
+                            onQueryChange = { query = it },
+                            onSearch = onSearchFromSuggestion,
+                            onDismiss = { /* Don't dismiss when searching from suggestions */ },
+                            pureBlack = pureBlack,
+                        )
+                    }
+                }
+
+                HideOnScrollFAB(
+                    lazyListState = lazyListState,
+                    icon = R.drawable.mic,
+                    onClick = { navController.navigate("recognition") },
+                )
+            }
         }
     }
 
