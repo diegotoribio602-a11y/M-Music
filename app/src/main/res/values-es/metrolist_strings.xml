@@ -1173,7 +1173,6 @@
     <string name="places">Lugares</string>
     <string name="places_desc">Guarda los lugares donde estás con frecuencia y asigna a cada uno una lista de reproducción. Al llegar, suena su lista.</string>
     <string name="place_add">Nuevo lugar</string>
-    <string name="place_radius">Radio del lugar en metros</string>
     <string name="time_capsules">Cápsulas del tiempo</string>
     <string name="time_capsules_desc">Guarda un mensaje que se abre en el futuro: en 1 mes, 3 meses, 6 meses, 1 año o 5 años. Se puede incluir la canción que suena ahora.</string>
     <string name="capsule_add">Nueva cápsula del tiempo</string>
@@ -1192,7 +1191,6 @@
     <string name="capsule_empty">Aún no hay cápsulas del tiempo.</string>
     <string name="capsule_open_date">Se abre el %1$s</string>
     <string name="capsule_opened">Abierta</string>
-    <string name="capsule_add">Nueva cápsula</string>
     <string name="capsule_open_in">Se abre en</string>
     <string name="capsule_month_1">1 mes</string>
     <string name="capsule_month_3">3 meses</string>

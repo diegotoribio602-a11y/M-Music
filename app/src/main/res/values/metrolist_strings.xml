@@ -1290,7 +1290,6 @@
     <string name="places">Places</string>
     <string name="places_desc">Save the places where you are often and give each one a playlist. When you arrive, its playlist plays.</string>
     <string name="place_add">New place</string>
-    <string name="place_radius">Radius in meters</string>
     <string name="time_capsules">Time capsules</string>
     <string name="time_capsules_desc">Save a message that opens in the future: in 1 month, 3 months, 6 months, 1 year or 5 years. You can include the song playing now.</string>
     <string name="capsule_add">New time capsule</string>
@@ -1309,7 +1308,6 @@
     <string name="capsule_empty">No time capsules yet.</string>
     <string name="capsule_open_date">Opens on %1$s</string>
     <string name="capsule_opened">Opened</string>
-    <string name="capsule_add">New capsule</string>
     <string name="capsule_open_in">Opens in</string>
     <string name="capsule_month_1">1 month</string>
     <string name="capsule_month_3">3 months</string>
