@@ -88,3 +88,32 @@
   al agente principal). Compilación: GitHub Actions (run por confirmar).
 - El APK se verifica con aapt2 (versión 1.10, vCode 12), apksigner
   (misma llave que v1.9.1) y SHA-256 antes de entregarlo.
+
+## Entrega (2026-12-01)
+
+- Intentos de compilación: run 46726259765 FALLÓ dos veces — primero la
+  descarga del plugin Hilt 2.60.1 (caída transitoria de la caché de
+  GitHub), luego recursos duplicados `place_radius` y `capsule_add`
+  (commit 334f1be); run 46727155248 FALLÓ con 124 errores de Kotlin
+  (TopAppBar/IconButton equivocados, LocalPlayerConnection anulable,
+  imports que faltaban, withContext fuera de corrutina, etc. — commit
+  2e47685). Run 46728741339 VERDE en 8m10s (commit 2e47685).
+- APK: `M-Music-1.10.apk`, 27,760,301 bytes, SHA-256
+  e46c34868d8743de6a9abe6140adabc744f23564b2e3864e64643c2d5a111e49,
+  MD5 f0d5664bc13f99a91d2dc33c52e9ec22, package com.diego.mmc,
+  versionCode 12, versionName 1.10+2e47685.
+- apksigner: VERIFIED (esquema v2), 1 firmante, certificado SHA-256
+  611012d029c37e3f803c1bf1dba6e8c7c9476241f4c9b6bd97d0308b571cf931
+  — la MISMA llave que v1.9.1 (actualiza encima sin problemas).
+- GitHub release: https://github.com/diegotoribio602-a11y/M-Music/releases/tag/v1.10
+- Drive: archivo `1i3-xsMF9tWAyLBzeJBEFpoMjEy-fbccq` ("M-Music-1.10.apk",
+  raíz de Mi unidad), tamaño y MD5 verificados iguales al local.
+  Enlace: https://drive.google.com/file/d/1i3-xsMF9tWAyLBzeJBEFpoMjEy-fbccq/view?usp=drivesdk
+- COMPARTIR PENDIENTE: el cambio a "cualquier persona con el enlace"
+  fue denegado por política en el trabajo en segundo plano
+  (approval_id connector-attempt-b00450764d9004a2603b8994456edee30598345213786a7168ab74f996198402):
+  necesita la aprobación de Diego desde el chat principal. El archivo
+  ya está en SU Drive, así que él lo puede abrir; el enlace público
+  queda pendiente de que él apruebe el compartir.
+- NO entregado a Diego todavía: el agente principal decide cuándo y
+  cómo enviarle el enlace (solo en su propio mensaje).
