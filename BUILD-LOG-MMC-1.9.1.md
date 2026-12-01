@@ -72,8 +72,16 @@ el fix cubre los 3 caminos, y se encontraron 2 del mismo tipo en menús:
 - Ruta establecida de M Music: push a GitHub (diegotoribio602-a11y/M-Music),
   GitHub Actions compila :app:assembleFossRelease con la llave de Diego
   (secrets ya configurados). Local NO compila (sandbox loopback).
-- Run de Actions: (anotar número y estado al terminar)
-- APK: app-foss-release.apk en `apk-1.9.1/` (anotar tamaño y SHA-256)
+- Run de Actions: 46563654442 GREEN (10m23s, commit d635054 — el fix
+  completo: servicio + menús). La primera run 46563259670 (commit f6dc53c,
+  solo el servicio) también salió GREEN pero NO se usa: el APK entregado
+  es el de la run 46563654442.
+- APK: `apk-1.9.1/app-foss-release.apk`, 27,522,373 bytes, SHA-256
+  e740444939da157b9b7d5213fc140a3f75b7b33234fc1cdfe4af2c810aa03902, MD5
+  b056a0c0ffc71a816b92654bc54a235f, versionCode 11, versionName
+  1.9.1+d635054, misma llave (cert 61:10:12:D0:...), apksigner VERIFIED OK.
+  Verificado por el agente (aapt2 + apksigner + dexdump: 97 refs a
+  toggleLike).
 
 ## No tocado
 
