@@ -42,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.utils.VoiceAnnouncer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -81,7 +81,7 @@ private val PATTERNS = listOf(
 @Composable
 fun BreathingScreen(navController: NavController) {
     val context = LocalContext.current
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
     val announcer = remember { VoiceAnnouncer(context) }
     var selectedPattern by remember { mutableIntStateOf(0) }

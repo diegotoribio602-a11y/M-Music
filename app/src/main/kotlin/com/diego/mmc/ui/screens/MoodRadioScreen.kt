@@ -38,7 +38,7 @@ import androidx.navigation.NavController
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.ui.utils.backToMain
 import com.diego.mmc.viewmodels.Mood
 import com.diego.mmc.viewmodels.MoodRadioViewModel
@@ -49,7 +49,7 @@ fun MoodRadioScreen(
     navController: NavController,
     viewModel: MoodRadioViewModel = hiltViewModel(),
 ) {
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val loading by viewModel.loading.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
     val moods = Mood.entries

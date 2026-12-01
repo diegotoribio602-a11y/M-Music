@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.viewmodels.VoiceAssistantViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,7 +58,7 @@ fun VoiceAssistantScreen(
     viewModel: VoiceAssistantViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val listening by viewModel.listening.collectAsStateWithLifecycle()
     val heardText by viewModel.heardText.collectAsStateWithLifecycle()
     val resultText by viewModel.resultText.collectAsStateWithLifecycle()

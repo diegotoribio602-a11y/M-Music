@@ -10,6 +10,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import android.widget.Toast
@@ -34,6 +35,7 @@ import com.diego.mmc.extensions.toEnum
 import com.diego.mmc.extensions.toInetSocketAddress
 import com.diego.mmc.utils.BackgroundWorkScheduler
 import com.diego.mmc.utils.CrashHandler
+import com.diego.mmc.utils.SeasonalIcon
 import com.diego.mmc.utils.ArtistNameAliases
 import com.diego.mmc.utils.InnerTubeXPlayer
 import com.diego.mmc.utils.dataStore

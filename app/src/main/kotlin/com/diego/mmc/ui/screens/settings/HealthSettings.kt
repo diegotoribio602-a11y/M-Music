@@ -51,10 +51,10 @@ import com.diego.mmc.constants.StudyBreakMinutesKey
 import com.diego.mmc.constants.StudyFocusMinutesKey
 import com.diego.mmc.constants.StudyModeKey
 import com.diego.mmc.ui.component.EnumDialog
-import com.diego.mmc.ui.component.IconButton
+import androidx.compose.material3.IconButton
 import com.diego.mmc.ui.component.Material3SettingsGroup
 import com.diego.mmc.ui.component.Material3SettingsItem
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.ui.utils.backToMain
 import com.diego.mmc.utils.dataStore
 import com.diego.mmc.utils.get

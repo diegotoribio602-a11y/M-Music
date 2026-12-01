@@ -44,7 +44,7 @@ import androidx.navigation.NavController
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
 import com.diego.mmc.constants.BorrowedModeKey
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.utils.dataStore
 import com.diego.mmc.utils.rememberBiometricAuth
 import com.diego.mmc.utils.safeDataStoreEdit
@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 fun BorrowedModeScreen(navController: NavController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val biometricAuth = rememberBiometricAuth()

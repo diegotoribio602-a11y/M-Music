@@ -108,7 +108,7 @@ class RemoteControlServer(
         Timber.tag(TAG).i("Remote control server stopped")
     }
 
-    private fun handleClient(client: Socket) {
+    private suspend fun handleClient(client: Socket) {
         try {
             client.soTimeout = 5000
             val reader = BufferedReader(InputStreamReader(client.getInputStream()))

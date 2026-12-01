@@ -59,7 +59,7 @@ import com.diego.mmc.playback.routines.TimeCapsule
 import com.diego.mmc.ui.component.EnumDialog
 import com.diego.mmc.ui.component.Material3SettingsGroup
 import com.diego.mmc.ui.component.Material3SettingsItem
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.utils.LocationHelper
 import com.diego.mmc.viewmodels.RoutinesViewModel
 import kotlinx.coroutines.launch
@@ -81,7 +81,7 @@ fun RoutinesScreen(
     val places by viewModel.places.collectAsStateWithLifecycle()
     val capsules by viewModel.capsules.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle()
 
     var showRoutineDialog by remember { mutableStateOf(false) }

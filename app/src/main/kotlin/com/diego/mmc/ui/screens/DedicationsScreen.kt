@@ -45,7 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -54,7 +54,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun DedicationsScreen(navController: NavController) {
     val context = LocalContext.current
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle()
     var recording by remember { mutableStateOf(false) }
     var lastFile by remember { mutableStateOf<File?>(null) }

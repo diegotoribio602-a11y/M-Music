@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -35,7 +36,7 @@ import com.diego.mmc.constants.CrossfadeDurationKey
 import com.diego.mmc.constants.CrossfadeEnabledKey
 import com.diego.mmc.ui.component.Material3SettingsGroup
 import com.diego.mmc.ui.component.Material3SettingsItem
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.utils.rememberPreference
 import com.diego.mmc.viewmodels.DjViewModel
 import kotlin.math.roundToInt
@@ -46,7 +47,7 @@ fun DJScreen(
     navController: NavController,
     viewModel: DjViewModel = hiltViewModel(),
 ) {
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle()
     val queueWindows by playerConnection.queueWindows.collectAsStateWithLifecycle()
     val currentIndex by playerConnection.currentMediaItemIndex.collectAsStateWithLifecycle()
@@ -98,7 +99,7 @@ fun DJScreen(
                                                     id = if (djEnabled) R.drawable.check else R.drawable.close
                                                 ),
                                                 contentDescription = null,
-                                                modifier = androidx.compose.foundation.layout.size(SwitchDefaults.IconSize)
+                                                modifier = Modifier.size(SwitchDefaults.IconSize)
                                             )
                                         }
                                     )
@@ -119,7 +120,7 @@ fun DJScreen(
                                                     id = if (speedMatch) R.drawable.check else R.drawable.close
                                                 ),
                                                 contentDescription = null,
-                                                modifier = androidx.compose.foundation.layout.size(SwitchDefaults.IconSize)
+                                                modifier = Modifier.size(SwitchDefaults.IconSize)
                                             )
                                         }
                                     )
@@ -188,7 +189,7 @@ fun DJScreen(
                                                     id = if (crossfadeEnabled) R.drawable.check else R.drawable.close
                                                 ),
                                                 contentDescription = null,
-                                                modifier = androidx.compose.foundation.layout.size(SwitchDefaults.IconSize)
+                                                modifier = Modifier.size(SwitchDefaults.IconSize)
                                             )
                                         }
                                     )

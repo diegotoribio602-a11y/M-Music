@@ -32,7 +32,7 @@ import com.diego.mmc.extensions.toMediaItem
 import com.diego.mmc.playback.queues.ListQueue
 import com.diego.mmc.ui.component.EmptyPlaceholder
 import com.diego.mmc.ui.component.SongListItem
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.viewmodels.RankingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,7 +41,7 @@ fun RankingsScreen(
     navController: NavController,
     viewModel: RankingsViewModel = hiltViewModel(),
 ) {
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val period by viewModel.period.collectAsStateWithLifecycle()
     val songs by viewModel.songs.collectAsStateWithLifecycle()
     val periods = listOf("day", "week", "month", "year")

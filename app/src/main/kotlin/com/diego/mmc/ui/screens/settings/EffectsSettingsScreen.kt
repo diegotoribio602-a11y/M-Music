@@ -53,7 +53,7 @@ import com.diego.mmc.constants.VisualizerKey
 import com.diego.mmc.ui.component.EnumDialog
 import com.diego.mmc.ui.component.Material3SettingsGroup
 import com.diego.mmc.ui.component.Material3SettingsItem
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.ui.screens.equalizer.EQViewModel
 import com.diego.mmc.utils.AudioDeviceHelper
 import com.diego.mmc.utils.TonePlayer
@@ -145,16 +145,16 @@ fun EffectsSettingsScreen(
         val target = gameTarget ?: return
         if (choice == target) {
             gameScore++
-            gameMessage = stringResource(R.string.audio_8d_game_correct)
+            gameMessage = context.getString(R.string.audio_8d_game_correct)
         } else {
             val targetText =
                 when (target) {
-                    "left" -> stringResource(R.string.audio_8d_game_left)
-                    "right" -> stringResource(R.string.audio_8d_game_right)
-                    "front" -> stringResource(R.string.audio_8d_game_front)
-                    else -> stringResource(R.string.audio_8d_game_back)
+                    "left" -> context.getString(R.string.audio_8d_game_left)
+                    "right" -> context.getString(R.string.audio_8d_game_right)
+                    "front" -> context.getString(R.string.audio_8d_game_front)
+                    else -> context.getString(R.string.audio_8d_game_back)
                 }
-            gameMessage = stringResource(R.string.audio_8d_game_wrong, targetText)
+            gameMessage = context.getString(R.string.audio_8d_game_wrong, targetText)
         }
         gameTarget = null
     }

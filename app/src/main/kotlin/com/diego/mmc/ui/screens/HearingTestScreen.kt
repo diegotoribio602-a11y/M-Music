@@ -43,7 +43,7 @@ import androidx.navigation.NavController
 import com.diego.mmc.R
 import com.diego.mmc.constants.HearingBalanceKey
 import com.diego.mmc.constants.HearingProfileKey
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.utils.TonePlayer
 import com.diego.mmc.utils.dataStore
 import com.diego.mmc.utils.safeDataStoreEdit

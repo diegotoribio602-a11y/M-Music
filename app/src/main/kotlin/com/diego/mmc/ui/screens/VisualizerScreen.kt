@@ -35,7 +35,7 @@ import com.diego.mmc.LocalPlayerConnection
 import com.diego.mmc.R
 import com.diego.mmc.constants.VisualizerKey
 import com.diego.mmc.eq.audio.VisualizerData
-import com.diego.mmc.ui.component.TopAppBar
+import androidx.compose.material3.TopAppBar
 import com.diego.mmc.utils.rememberPreference
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,7 +44,7 @@ fun VisualizerScreen(navController: NavController) {
     val spectrum by VisualizerData.spectrum.collectAsStateWithLifecycle()
     val (visualizerEnabled, onVisualizerEnabledChange) =
         rememberPreference(VisualizerKey, defaultValue = false)
-    val playerConnection = LocalPlayerConnection.current
+    val playerConnection = LocalPlayerConnection.current ?: return
     val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle()
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
 
