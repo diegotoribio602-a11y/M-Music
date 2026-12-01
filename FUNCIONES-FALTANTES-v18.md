@@ -181,6 +181,33 @@ No entraron en v1.9 (se dejan para después, con motivo):
 - #62 Bajar en varios tramos a la vez — no se intentó en v1.9 (la descarga
   en un solo tramo con reintento entero sigue valiendo).
 
+## v1.9.1 — FIX "ME GUSTA" NO SE MARCA (bug de Diego, 30 nov 20:40 CST)
+
+Bug: al dar "Me gusta" a una canción no se marcaba, con NINGUNA canción.
+Causa verificada en código: `MusicService.toggleLike()` hacía
+`currentSong.first()` y si era null no hacía NADA. `currentSong` es un
+flow de la base de datos (`currentMediaMetadata.flatMapLatest {
+database.song(it?.id) }`): si la canción NO está guardada en la
+biblioteca, emite null. Además el `database.query { update(song) }` es un
+Room @Update: si la fila no existe, no actualiza nada. Y el servicio
+NUNCA insertaba la canción en la BD al empezar a sonar. Por eso "no se
+marca" — sin error ni aviso.
+Arreglo (MusicService.kt, mínimo): si `currentSong` es null, se construye
+la SongEntity desde `currentMediaMetadata` (o `player.currentMetadata`) y
+se inserta con me gusta mediante el helper `insert(metadata) { ... }`
+(mismo patrón que ya usaba YouTubeSongMenu.kt:255); la UI lee `liked` del
+flow de la BD, así que al insertar el flow re-emite y el corazón se marca.
+El like se sigue sincronizando a YouTube (syncUtils.likeSong) y la canción
+queda guardada en la biblioteca (inLibrary), como ya hacía
+SongEntity.toggleLike. El mismo arreglo se aplicó a
+`toggleEpisodeSaveForLater` (insert IGNORE + update, para episodios que
+aún no están en la biblioteca).
+UI verificada (las 3 entradas disparan toggleLike con doble-tap de lector,
+sin el patrón roto de v1.5): Player.kt FilledIconButton onClick (~1245) y
+ResizableIconButton onClick (~1989), MiniPlayer.kt:1131 Box .clickable,
+SongMenu.kt:528 (canciones de biblioteca) y YouTubeSongMenu.kt:255 (ya
+insertaba si no estaba en la BD). Ninguna necesitó cambio.
+
 ## v2.0 — PRIMERO (decisión de Diego 2026-11-30 14:35 CST)
 
 1. "Mis archivos" — ALTERNATIVA ELEGIDA POR DIEGO a #45 (ver abajo):
@@ -248,6 +275,25 @@ Orden de los 9 grupos (con los números del inventario de 162):
 
 Fuera de los 9 grupos (quedan para después de v1.10): #62 bajar en
 varios tramos a la vez y #89 karaoke (bloqueado, ver arriba).
+
+## v1.10 — INICIO DE SESIÓN CON GOOGLE DESDE EL INICIO (Diego, 30 nov 17:41 CST)
+
+Problema: una persona a la que Diego compartió v1.9 no encontraba cómo
+iniciar sesión con Google; en la ventana Cuenta encontró "Iniciar sesión
+con token" (inicio avanzado) y no la de Google. Diego: que en la siguiente
+versión se pueda iniciar sesión con Google DE INICIO y que la PRIMERA
+opción que aparezca sea esa, para no enredarla.
+
+Alcance: al abrir la app por primera vez SIN sesión, mostrar una pantalla
+de bienvenida ANTES de la principal, con dos opciones claras, en este
+orden: (1) "Iniciar sesión con Google" (primera y principal — abre el
+LoginScreen actual, WebView a accounts.google.com); (2) "Seguir sin
+cuenta" (la cuenta SIGUE siendo opcional — decisión de Diego: sin cuenta
+se escucha, se reproduce y se descarga; solo CON cuenta se sincroniza la
+biblioteca). La pantalla solo aparece si no hay sesión; una vez iniciada
+la sesión no vuelve a salir. La opción "Iniciar sesión" de la ventana
+Cuenta se queda como está (ya es la primera ahí); el "Iniciar sesión con
+token" se queda, pero NO es la primera opción en ningún lado.
 
 ## Pendientes para v1.10 y siguientes (por prioridad)
 
@@ -333,3 +379,10 @@ varios tramos a la vez y #89 karaoke (bloqueado, ver arriba).
   desarrollador; no hay donación en su propia aplicación.
 - #160 Modo ligero (apagar funciones pesadas en teléfonos con poca memoria).
 - #127 Avisos de lanzamientos nuevos — PRIMERO en v1.10 (ver arriba).
+
+### Actualizador dentro de la aplicación (decisión de Diego, 30 nov 15:57 CST)
+- M Music YA tenía actualizador (Updater.kt, UPDATER_AVAILABLE=true, apunta a diegotoribio602-a11y/M-Music desde v1.1), pero nunca encontraba nada porque Nina NO publicaba releases en GitHub.
+- CAMBIO DE REGLA (30 nov 2026): a partir de v1.9, CADA versión de M Music lleva su GitHub release (tag vX.Y, asset "M-Music-X.Y.apk") para que el actualizador funcione. La regla anterior de "NO GitHub release" queda REVERSADA por petición de Diego.
+- v1.9 publicado en GitHub el 30 nov 15:58 CST (tag v1.9, asset "M-Music-1.9.apk", 27,522,365 bytes, verificado con gh api releases/latest).
+- Ruta para Diego: M Music → Ajustes → "Actualizador" → "Buscar actualizaciones". También aparece "Nueva versión disponible" en Cuenta cuando hay una.
+- No hace falta ningún cambio de código: la comparación de versiones es correcta (BASE_VERSION_NAME es la versión limpia, p. ej. "1.9", y el tag "v1.9" da "1.9").

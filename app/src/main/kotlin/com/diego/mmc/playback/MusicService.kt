@@ -2222,13 +2222,13 @@ class MusicService :
     fun toggleLike() {
         scope.launch {
             val songToToggle = currentSong.first()
-            songToToggle?.let { librarySong ->
-                val songEntity = librarySong.song
+            if (songToToggle != null) {
+                val songEntity = songToToggle.song
 
                 // For podcast episodes, toggle save for later instead of like
                 if (songEntity.isEpisode) {
                     toggleEpisodeSaveForLater(songEntity)
-                    return@let
+                    return@launch
                 }
 
                 val song = songEntity.toggleLike(syncToYouTube = false)
@@ -2245,7 +2245,34 @@ class MusicService :
                     }
                 }
                 currentMediaMetadata.value = player.currentMetadata
+                return@launch
             }
+
+            // v1.9.1 (Me gusta no se marca): the playing song is not in the local
+            // library yet, so currentSong (a database flow) emits null and the old
+            // code did nothing at all. Build it from the playing metadata and
+            // insert it liked, so the UI (which reads liked from the database)
+            // shows the heart marked.
+            val metadata = currentMediaMetadata.value ?: player.currentMetadata ?: return@launch
+            if (metadata.isEpisode) {
+                toggleEpisodeSaveForLater(metadata.toSongEntity())
+                return@launch
+            }
+
+            val song = metadata.toSongEntity().toggleLike(syncToYouTube = false)
+
+            updateNotification(isLiked = song.liked)
+            updateWidgetUI(player.isPlaying, isLiked = song.liked)
+
+            database.query {
+                insert(metadata) { it.toggleLike(syncToYouTube = false) }
+                syncUtils.likeSong(song)
+
+                if (dataStore.get(AutoDownloadOnLikeKey, false) && song.liked) {
+                    downloadUtil.download(song.id)
+                }
+            }
+            currentMediaMetadata.value = player.currentMetadata
         }
     }
 
@@ -2290,13 +2317,16 @@ class MusicService :
 
         // Update database first (optimistic update)
         // Also ensure isEpisode = true so it appears in saved episodes list
+        // v1.9.1: insert first (IGNORE) so this also works when the episode is
+        // not in the local library yet — a bare @Update does nothing then.
         database.query {
-            update(
+            val toggled =
                 songEntity.copy(
                     inLibrary = if (isCurrentlySaved) null else java.time.LocalDateTime.now(),
                     isEpisode = true,
-                ),
-            )
+                )
+            insert(toggled)
+            update(toggled)
         }
         currentMediaMetadata.value = player.currentMetadata
 
