@@ -185,7 +185,11 @@ fun QueueMenu(
             IconButton(
                 onClick = {
                     coroutineScope.launch(Dispatchers.IO) {
-                        database.transaction {
+                        // v1.9.1: withTransaction (suspend) instead of transaction
+                        // (async): the insert must be committed BEFORE the read
+                        // below, or the read wins the race, dbSong is null and
+                        // the like does nothing — "no se marca".
+                        database.withTransaction {
                             if (librarySong == null) {
                                 insert(mediaMetadata)
                             }

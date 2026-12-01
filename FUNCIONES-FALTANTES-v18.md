@@ -207,6 +207,19 @@ sin el patrón roto de v1.5): Player.kt FilledIconButton onClick (~1245) y
 ResizableIconButton onClick (~1989), MiniPlayer.kt:1131 Box .clickable,
 SongMenu.kt:528 (canciones de biblioteca) y YouTubeSongMenu.kt:255 (ya
 insertaba si no estaba en la BD). Ninguna necesitó cambio.
+Diego confirmó (30 nov 20:44 CST) que le da Me gusta en LOS 3 lugares
+(reproductor grande, mini reproductor y menú de la canción) y en ninguno
+se marca — confirma que la causa está en el backend compartido, no en un
+botón. Por eso el fix cubre los 3 caminos, y se encontraron 2 más del
+mismo tipo en los menús:
+- QueueMenu.kt (menú de la cola): el like insertaba la canción con
+  `database.transaction {}` (ASÍNCRONO, fire-and-forget) y luego leía
+  `database.song(id).firstOrNull()` — la lectura ganaba la carrera, dbSong
+  era null y no se hacía nada. Fix: `database.withTransaction {}` (suspend,
+  espera a que el insert termine antes de leer).
+- SongMenu.kt: su like (y su rama de episodios) usaba solo `update()` —
+  no-op si la canción no está en la BD. Fix: insert IGNORE + update, igual
+  que en el servicio. YouTubeSongMenu.kt:255 ya lo hacía bien y no se tocó.
 
 ## v2.0 — PRIMERO (decisión de Diego 2026-11-30 14:35 CST)
 

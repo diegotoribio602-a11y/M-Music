@@ -486,13 +486,16 @@ fun SongMenu(
                     if (isEpisode) {
                         // Episode: toggle save for later (same pattern as songs)
                         val isCurrentlySaved = song.song.inLibrary != null
-                        database.query {
-                            update(
-                                song.song.copy(
-                                    inLibrary = if (isCurrentlySaved) null else LocalDateTime.now(),
-                                    isEpisode = true,
-                                ),
+                        // v1.9.1: insert first (IGNORE) so it also works when the
+                        // episode is not in the local library yet.
+                        val toggledEpisode =
+                            song.song.copy(
+                                inLibrary = if (isCurrentlySaved) null else LocalDateTime.now(),
+                                isEpisode = true,
                             )
+                        database.query {
+                            insert(toggledEpisode)
+                            update(toggledEpisode)
                         }
                         coroutineScope.launch(Dispatchers.IO) {
                             if (isCurrentlySaved) {
@@ -525,8 +528,12 @@ fun SongMenu(
                         }
                     } else {
                         // Regular song: toggle like
+                        // v1.9.1: insert first (IGNORE) so it also works when the
+                        // song is not in the local library yet — a bare @Update
+                        // does nothing then and the like "no se marca".
                         val s = song.song.toggleLike()
                         database.query {
+                            insert(s)
                             update(s)
                         }
                         syncUtils.likeSong(s)

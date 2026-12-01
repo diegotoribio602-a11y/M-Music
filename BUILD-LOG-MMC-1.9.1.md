@@ -46,13 +46,26 @@ con TODAS las canciones: las que prueba son de búsqueda, no guardadas.
 - MiniPlayer.kt:1131: Box .clickable { playerConnection.service.toggleLike() }
   (contentDescription "Me gusta")
 - SongMenu.kt:528: ítem "Me gusta" de canciones de biblioteca
-  (update sobre fila que existe — funciona)
 - YouTubeSongMenu.kt:255: ítem "Me gusta" de búsqueda/online (ya insertaba
   si la canción no estaba en la BD — patrón que se copió al servicio)
 
 Ninguna entrada de UI necesitó cambio: todas disparan toggleLike con
 doble-tap de lector de pantalla (onClick / clickable estándar, sin el
 patrón roto de v1.5: onClick no-op + PressInteraction.Release).
+
+Diego confirmó (30 nov 20:44 CST) que le da Me gusta en LOS 3 lugares
+(reproductor grande, mini reproductor y menú de la canción) y en ninguno
+se marca — confirma que la causa está en el backend compartido. Por eso
+el fix cubre los 3 caminos, y se encontraron 2 del mismo tipo en menús:
+
+- QueueMenu.kt (menú de la cola): el like insertaba la canción con
+  `database.transaction {}` (ASÍNCRONO, fire-and-forget) y luego leía
+  `database.song(id).firstOrNull()` — la lectura ganaba la carrera, dbSong
+  era null y no se hacía nada. Fix: `database.withTransaction {}`
+  (suspend: espera a que el insert termine antes de leer).
+- SongMenu.kt: su like (y su rama de episodios) usaba solo `update()` —
+  no-op si la canción no está en la BD. Fix: insert IGNORE + update, igual
+  que en el servicio. YouTubeSongMenu.kt:255 ya lo hacía bien y no se tocó.
 
 ## Construcción
 
