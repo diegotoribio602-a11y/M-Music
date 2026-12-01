@@ -135,7 +135,10 @@ import com.diego.mmc.innertube.models.SongItem
 import com.diego.mmc.innertube.models.WatchEndpoint
 import com.diego.mmc.constants.AppBarHeight
 import com.diego.mmc.constants.AppLanguageKey
+import com.diego.mmc.constants.AutoUpdateDownloadedVersionKey
+import com.diego.mmc.constants.AutoUpdateKey
 import com.diego.mmc.constants.CheckForUpdatesKey
+import com.diego.mmc.constants.NovedadesShownVersionKey
 import com.diego.mmc.constants.DarkModeKey
 import com.diego.mmc.constants.DefaultOpenTabKey
 import com.diego.mmc.constants.DismissedKmpUpdateKey
@@ -193,7 +196,11 @@ import com.diego.mmc.ui.component.rememberBottomSheetState
 import com.diego.mmc.ui.component.shimmer.ShimmerTheme
 import com.diego.mmc.ui.menu.YouTubeSongMenu
 import com.diego.mmc.ui.player.BottomSheetPlayer
+import com.diego.mmc.constants.InnerTubeCookieKey
+import com.diego.mmc.constants.WelcomeSeenKey
+import com.diego.mmc.innertube.utils.parseCookieString
 import com.diego.mmc.ui.screens.Screens
+import com.diego.mmc.ui.screens.WelcomeScreen
 import com.diego.mmc.ui.screens.navigationBuilder
 import com.diego.mmc.ui.screens.settings.AppLockGate
 import com.diego.mmc.ui.screens.settings.ChangelogScreen
@@ -209,6 +216,7 @@ import com.diego.mmc.utils.ReleaseInfo
 import com.diego.mmc.utils.SearchRoutes
 import com.diego.mmc.utils.SyncUtils
 import com.diego.mmc.utils.ArtistNameAliases
+import com.diego.mmc.utils.AutoUpdater
 import com.diego.mmc.utils.Updater
 import com.diego.mmc.utils.VoiceAnnouncer
 import com.diego.mmc.utils.dataStore
@@ -253,6 +261,9 @@ class MainActivity : FragmentActivity() {
         private const val ACTION_LIBRARY = "com.diego.mmc.action.LIBRARY"
         const val ACTION_RECOGNITION = "com.diego.mmc.action.RECOGNITION"
         const val ACTION_OPEN_WIDGET_TARGET = "com.diego.mmc.action.OPEN_WIDGET_TARGET"
+        // M Music v1.10 (#100): asistente por voz desde el mosaico.
+        const val ACTION_VOICE_ASSISTANT = "com.diego.mmc.action.VOICE_ASSISTANT"
+        const val EXTRA_AUTO_START_VOICE_ASSISTANT = "auto_start_voice_assistant"
         const val EXTRA_AUTO_START_RECOGNITION = "auto_start_recognition"
         const val EXTRA_WIDGET_TARGET_TYPE = "widget_target_type"
         const val EXTRA_WIDGET_TARGET_ID = "widget_target_id"
@@ -510,6 +521,9 @@ class MainActivity : FragmentActivity() {
         syncUtils: SyncUtils,
     ) {
         val checkForUpdates by rememberPreference(CheckForUpdatesKey, defaultValue = true)
+        val autoUpdate by rememberPreference(AutoUpdateKey, defaultValue = true)
+        val (autoUpdateDownloadedVersion, onAutoUpdateDownloadedVersionChange) =
+            rememberPreference(AutoUpdateDownloadedVersionKey, defaultValue = "")
         var availableUpdate by remember { mutableStateOf<AvailableUpdate?>(null) }
 
         if (BuildConfig.UPDATER_AVAILABLE) {
@@ -532,6 +546,26 @@ class MainActivity : FragmentActivity() {
                     val update = standaloneUpdate
                     availableUpdate = update?.takeUnless {
                         it.release.tagName == preferences[it.dismissalKey]
+                    }
+
+                    // M Music v1.10: actualización automática. Si hay una
+                    // versión nueva y la opción está activa, la app la
+                    // descarga sola y abre el instalador, sin que Diego
+                    // tenga que ir a Ajustes > Actualizador. Solo una vez
+                    // por versión (se guarda el tag descargado).
+                    if (update != null && autoUpdate &&
+                        autoUpdateDownloadedVersion != update.release.tagName
+                    ) {
+                        val ok = AutoUpdater.downloadAndInstall(
+                            this@MainActivity,
+                            update.downloadUrl,
+                            update.release.versionName,
+                        )
+                        if (ok) {
+                            onAutoUpdateDownloadedVersionChange(update.release.tagName)
+                            // Ya se abrió el instalador: no hace falta el diálogo.
+                            availableUpdate = null
+                        }
                     }
 
                     if (update != null && notificationsEnabled) {
@@ -713,6 +747,19 @@ class MainActivity : FragmentActivity() {
             if (colorBlindMode) Color(0xFF0072B2) else Color(selectedThemeColorInt)
 
         val showChangelog = rememberSaveable { mutableStateOf(false) }
+
+        // M Music v1.10: novedades al abrir. Después de actualizar, al abrir
+        // la aplicación por primera vez aparece lo que trae la nueva versión
+        // (solo sus novedades, como en Tiflo Voz). Se guarda la versión
+        // mostrada para no repetirla.
+        val (novedadesShownVersion, onNovedadesShownVersionChange) =
+            rememberPreference(NovedadesShownVersionKey, defaultValue = "")
+        var showNovedades by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (novedadesShownVersion != BuildConfig.BASE_VERSION_NAME) {
+                showNovedades = true
+            }
+        }
 
         var themeColor by rememberSaveable(stateSaver = ColorSaver) {
             mutableStateOf(selectedThemeColor)
@@ -1101,11 +1148,13 @@ class MainActivity : FragmentActivity() {
                     if (pendingIntent != null) {
                         handleWidgetTargetIntent(pendingIntent!!, navController)
                         handleRecognitionIntent(pendingIntent!!, navController)
+                        handleVoiceAssistantIntent(pendingIntent!!, navController)
                         handleDeepLinkIntent(pendingIntent!!, navController)
                         pendingIntent = null
                     } else {
                         handleWidgetTargetIntent(intent, navController)
                         handleRecognitionIntent(intent, navController)
+                        handleVoiceAssistantIntent(intent, navController)
                         handleDeepLinkIntent(intent, navController)
                     }
                 }
@@ -1115,6 +1164,7 @@ class MainActivity : FragmentActivity() {
                         Consumer<Intent> { intent ->
                             handleWidgetTargetIntent(intent, navController)
                             handleRecognitionIntent(intent, navController)
+                            handleVoiceAssistantIntent(intent, navController)
                             handleDeepLinkIntent(intent, navController)
                         }
 
@@ -1134,6 +1184,18 @@ class MainActivity : FragmentActivity() {
                     }
 
                 var showAccountDialog by remember { mutableStateOf(false) }
+
+                // M Music v1.10: pantalla de bienvenida. Se muestra al abrir
+                // la app por primera vez SIN sesión, antes de la pantalla
+                // principal. Si ya hay sesión, o si se eligió seguir sin
+                // cuenta, no vuelve a salir.
+                val (welcomeSeen, onWelcomeSeenChange) = rememberPreference(WelcomeSeenKey, defaultValue = false)
+                val (innerTubeCookie) = rememberPreference(InnerTubeCookieKey, defaultValue = "")
+                val welcomeIsLoggedIn = remember(innerTubeCookie) { "SAPISID" in parseCookieString(innerTubeCookie) }
+                var showWelcome by remember { mutableStateOf(false) }
+                LaunchedEffect(welcomeSeen, welcomeIsLoggedIn) {
+                    showWelcome = !welcomeSeen && !welcomeIsLoggedIn
+                }
 
                 val pauseListenHistory by rememberPreference(PauseListenHistoryKey, defaultValue = false)
                 val eventCount by database.eventCount().collectAsStateWithLifecycle(initialValue = 0)
@@ -1534,6 +1596,22 @@ class MainActivity : FragmentActivity() {
                         )
                     }
 
+                    // M Music v1.10: pantalla de bienvenida (cubre toda la
+                    // pantalla hasta elegir una opción).
+                    if (showWelcome) {
+                        WelcomeScreen(
+                            onLoginGoogle = {
+                                onWelcomeSeenChange(true)
+                                showWelcome = false
+                                navController.navigate("login")
+                            },
+                            onContinueWithoutAccount = {
+                                onWelcomeSeenChange(true)
+                                showWelcome = false
+                            },
+                        )
+                    }
+
                     sharedSong?.let { song ->
                         playerConnection?.let {
                             Dialog(
@@ -1557,6 +1635,51 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                         }
+                    }
+
+                    // M Music v1.10: novedades de la versión al abrir.
+                    if (showNovedades) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                showNovedades = false
+                                onNovedadesShownVersionChange(BuildConfig.BASE_VERSION_NAME)
+                            },
+                            title = {
+                                Text(
+                                    stringResource(
+                                        R.string.whats_new_title,
+                                        BuildConfig.BASE_VERSION_NAME,
+                                    ),
+                                )
+                            },
+                            text = {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .heightIn(max = 480.dp)
+                                            .verticalScroll(rememberScrollState()),
+                                ) {
+                                    Text(
+                                        text =
+                                            when (BuildConfig.BASE_VERSION_NAME) {
+                                                "1.10" -> stringResource(R.string.whats_new_1_10)
+                                                else -> stringResource(R.string.changelog_empty)
+                                            },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        showNovedades = false
+                                        onNovedadesShownVersionChange(BuildConfig.BASE_VERSION_NAME)
+                                    },
+                                ) {
+                                    Text(stringResource(R.string.whats_new_close))
+                                }
+                            },
+                        )
                     }
 
                     if (!showChangelog.value) {
@@ -1651,6 +1774,25 @@ class MainActivity : FragmentActivity() {
         intent.action = null
         intent.removeExtra(EXTRA_AUTO_START_RECOGNITION)
         navController.navigate(if (autoStart) "recognition?autoStart=true" else "recognition") {
+            launchSingleTop = true
+        }
+    }
+
+    /**
+     * M Music v1.10 (#100): abre el asistente por voz desde el mosaico
+     * de ajustes rápidos y empieza a escuchar directamente.
+     */
+    private fun handleVoiceAssistantIntent(
+        intent: Intent,
+        navController: NavHostController,
+    ) {
+        if (intent.action != ACTION_VOICE_ASSISTANT) return
+        val autoStart = intent.getBooleanExtra(EXTRA_AUTO_START_VOICE_ASSISTANT, false)
+        intent.action = null
+        intent.removeExtra(EXTRA_AUTO_START_VOICE_ASSISTANT)
+        navController.navigate(
+            if (autoStart) "voice_assistant?autoStart=true" else "voice_assistant",
+        ) {
             launchSingleTop = true
         }
     }

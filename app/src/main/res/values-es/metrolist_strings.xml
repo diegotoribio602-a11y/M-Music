@@ -1009,4 +1009,366 @@
     <string name="export_eq_failed">No se pudieron exportar los ecualizadores.</string>
     <string name="import_eq_success">Ecualizadores importados.</string>
     <string name="import_eq_profiles">Importar ecualizadores guardados</string>
+
+    <!-- M Music v1.10: pantalla de bienvenida -->
+    <string name="welcome_title">Te damos la bienvenida a M Music</string>
+    <string name="welcome_subtitle">Tu propia música, a tu manera. Inicia sesión con Google para sincronizar tu biblioteca, o sigue escuchando sin cuenta.</string>
+    <string name="welcome_login_google">Iniciar sesión con Google</string>
+    <string name="welcome_continue_no_account">Seguir sin cuenta</string>
+
+    <!-- M Music v1.10: actualización automática -->
+    <string name="auto_update">Actualizaciones automáticas</string>
+    <string name="auto_update_desc">Cuando haya una versión nueva, descargarla e instalarla sola, sin buscarla en Ajustes.</string>
+    <string name="update_downloaded_title">Actualización descargada</string>
+    <string name="update_downloaded_message">La versión %1$s está lista para instalar.</string>
+    <string name="update_install">Instalar</string>
+
+    <!-- M Music v1.10: novedades al abrir -->
+    <string name="whats_new_title">Novedades de la versión %1$s</string>
+    <string name="whats_new_1_10">• Modo DJ: la aplicación aprende el ritmo de cada canción y mezcla en el compás.\n• Nuevos efectos de audio: reverberación, exciter, audio 8D, sonidos de ambiente, ondas binaurales, prueba de audición y visualizador.\n• Rutinas, lugares y cápsulas del tiempo.\n• Lee las notificaciones en voz alta y control remoto desde otro aparato.\n• Modo prestado y copia completa a Google Drive.\n• Radio por estado de ánimo, órdenes por voz, y herramientas de salud y bienestar.\n• Avisos de lanzamientos nuevos, iconos de temporada y una voz en específico para el asistente.\n• Inicio de sesión solo con Google, actualizaciones automáticas y novedades al abrir.</string>
+    <string name="whats_new_close">Cerrar</string>
+
+    <!-- M Music v1.10: #127 avisos de lanzamientos -->
+    <string name="new_releases_alerts">Avisos de lanzamientos nuevos</string>
+    <string name="new_releases_alerts_desc">Te avisa cuando sale algo nuevo de tus artistas: álbumes y sencillos.</string>
+    <string name="new_release_title">Lanzamiento nuevo</string>
+    <string name="new_release_text">%1$s publicó algo nuevo: %2$s</string>
+    <string name="new_releases_channel_name">Lanzamientos nuevos</string>
+    <string name="new_releases_channel_desc">Avisos cuando uno de tus artistas publica algo nuevo.</string>
+
+    <!-- M Music v1.10: #145 iconos de temporada -->
+    <string name="seasonal_icons">Iconos de temporada</string>
+    <string name="seasonal_icons_desc">El icono de la aplicación cambia según la fecha: Año Nuevo, San Valentín, Día de la Madre, Día del Padre, Patria, Día de Muertos, Navidad y cumpleaños.</string>
+
+    <!-- M Music v1.10: grupo 1 modo DJ -->
+    <string name="dj_mode">Modo DJ</string>
+    <string name="dj_mode_desc">La aplicación calcula el ritmo (pulsaciones por minuto) de cada canción y mezcla una con la siguiente para que caiga en el compás.</string>
+    <string name="dj_bpm">PPM</string>
+    <string name="dj_learning">Aprendiendo el ritmo…</string>
+    <string name="dj_speed_match">Igualar la velocidad al ritmo</string>
+    <string name="dj_speed_match_desc">Cuando la siguiente canción es más rápida o más lenta, se ajusta la velocidad para que la mezcla siga en el compás.</string>
+    <string name="dj_bpm_title">Ritmo (pulsaciones por minuto)</string>
+    <string name="dj_current_bpm">Canción actual</string>
+    <string name="dj_next_bpm">Siguiente canción</string>
+    <string name="dj_bpm_unknown">Ritmo aún no conocido</string>
+    <string name="dj_no_song">No hay ninguna canción sonando</string>
+    <string name="dj_match_speed">Velocidad para igualar el ritmo</string>
+    <string name="dj_match_speed_value">Velocidad %1$d%% para igualar la siguiente canción</string>
+    <string name="dj_match_speed_none">No hace falta cambiar la velocidad</string>
+    <string name="dj_crossfade_seconds">Duración del fundido: %1$d segundos</string>
+
+    <!-- M Music v1.10: grupo 2 efectos de audio -->
+    <string name="audio_effects">Efectos de audio</string>
+    <string name="reverb">Reverberación (eco de sala)</string>
+    <string name="reverb_desc">Simula el eco de una sala real.</string>
+    <string name="reverb_off">Apagado</string>
+    <string name="reverb_studio">Estudio</string>
+    <string name="reverb_small">Pequeña</string>
+    <string name="reverb_medium">Mediana</string>
+    <string name="reverb_hall">Sala de concierto</string>
+    <string name="reverb_cathedral">Catedral</string>
+    <string name="reverb_tiles">Azulejos</string>
+    <string name="exciter">Exciter (brillo)</string>
+    <string name="exciter_desc">Añade aire y brillo a la música comprimida.</string>
+    <string name="audio_8d">Audio 8D</string>
+    <string name="audio_8d_desc">El sonido se mueve alrededor de tu cabeza.</string>
+    <string name="audio_8d_motion">Movimiento de audio</string>
+    <string name="audio_8d_motion_desc">El sonido se mueve despacio de un oído al otro.</string>
+    <string name="ambient_sounds">Sonidos de ambiente</string>
+    <string name="ambient_sounds_desc">Mezcla sonidos de ambiente mientras suena la música. Se crean en el teléfono, sin internet.</string>
+    <string name="ambient_rain">Lluvia</string>
+    <string name="ambient_wind">Viento</string>
+    <string name="ambient_waves">Olas</string>
+    <string name="ambient_forest">Bosque</string>
+    <string name="ambient_fire">Chimenea</string>
+    <string name="ambient_night">Noche (grillos)</string>
+    <string name="ambient_off">Apagado</string>
+    <string name="ambient_level">Volumen del ambiente: %1$d%%</string>
+    <string name="binaural">Ondas binaurales</string>
+    <string name="binaural_desc">Tonos distintos por cada oído, solo con auriculares. No es un tratamiento médico.</string>
+    <string name="binaural_off">Apagado</string>
+    <string name="binaural_relax">Relajación</string>
+    <string name="binaural_focus">Concentración</string>
+    <string name="binaural_sleep">Dormir</string>
+    <string name="binaural_energy">Energía</string>
+    <string name="hearing_test">Prueba de audición</string>
+    <string name="hearing_test_desc">Suena un tono muy bajito por un solo oído que va subiendo poco a poco; cuando lo oyes, pulsas un botón grande. Son seis tonos por cada oído. Se crea un perfil llamado “Mi audición”.</string>
+    <string name="hearing_test_start">Empezar la prueba</string>
+    <string name="hearing_test_heard">Lo oigo</string>
+    <string name="hearing_test_left_ear">Oído izquierdo</string>
+    <string name="hearing_test_right_ear">Oído derecho</string>
+    <string name="hearing_test_done">Prueba terminada. Tu perfil “Mi audición” está listo.</string>
+    <string name="hearing_test_intro">Ponte los audífonos. Va a sonar un tono en un oído, primero fuerte y cada vez más bajito. Toca “Lo oigo” mientras lo escuches; cuando ya no lo escuches, toca “No lo oigo”.</string>
+    <string name="hearing_test_step">Paso %1$d de %2$d: %3$d Hz, %4$s</string>
+    <string name="hearing_test_play">Reproducir el tono</string>
+    <string name="hearing_test_playing">Sonando…</string>
+    <string name="hearing_test_not_heard">No lo oigo</string>
+    <string name="hearing_test_note">Esto no es un examen médico. Solo ajusta la música a tu audición. Si notas que escuchas mucho menos de un oído, conviene ir al médico.</string>
+    <string name="hearing_test_saved">Tu perfil de audición está guardado y ya se aplica a la música.</string>
+    <string name="hearing_test_result_good">Tu audición está pareja en los dos oídos y escuchas bien todos los tonos. No hizo falta subir nada.</string>
+    <string name="hearing_test_result_profile">Frecuencias reforzadas: %1$s. Balance: %2$s.</string>
+    <string name="hearing_test_right_weaker">el oído derecho escucha menos</string>
+    <string name="hearing_test_left_weaker">el oído izquierdo escucha menos</string>
+    <string name="hearing_test_balanced">parejo</string>
+    <string name="visualizer">Visualizador</string>
+    <string name="visualizer_desc">Barras de audio animadas en el reproductor.</string>
+    <string name="visualizer_no_song">No hay ninguna canción sonando</string>
+    <string name="visualizer_playing">Sonando ahora</string>
+    <string name="visualizer_paused">En pausa</string>
+    <string name="visualizer_enable_hint">El visualizador está apagado. Actívalo para ver las barras mientras suena la música.</string>
+    <string name="visualizer_enable">Activar el visualizador</string>
+    <string name="audio_8d_game">Juegos del audio 8D</string>
+    <string name="audio_8d_game_desc">Adivina de dónde viene el sonido.</string>
+    <string name="audio_8d_game_play">Reproducir el sonido</string>
+    <string name="audio_8d_game_left">Izquierda</string>
+    <string name="audio_8d_game_right">Derecha</string>
+    <string name="audio_8d_game_front">Adelante</string>
+    <string name="audio_8d_game_back">Atrás</string>
+    <string name="audio_8d_game_correct">¡Correcto!</string>
+    <string name="audio_8d_game_wrong">Era %1$s.</string>
+    <string name="audio_8d_game_score">Puntos: %1$d</string>
+
+    <!-- M Music v1.10: grupo 3 rutinas, lugares, cápsulas -->
+    <string name="routines">Rutinas</string>
+    <string name="routines_desc">Acciones automáticas que se hacen solas cuando se cumple una condición.</string>
+    <string name="routine_add">Nueva rutina</string>
+    <string name="routine_name">Nombre de la rutina</string>
+    <string name="routine_time">Hora del día</string>
+    <string name="routine_hour">Hora</string>
+    <string name="routine_minute">Minutos</string>
+    <string name="routine_days">Días</string>
+    <string name="routine_every_day">Todos los días</string>
+    <string name="routine_action">Acción</string>
+    <string name="routine_message">Mensaje para decir en voz alta</string>
+    <string name="routine_volume_value">Volumen: %1$d%%</string>
+    <string name="routine_choose_playlist">Elegir una lista</string>
+    <string name="routine_choose_app">Elegir una aplicación</string>
+    <string name="day_monday">Lunes</string>
+    <string name="day_tuesday">Martes</string>
+    <string name="day_wednesday">Miércoles</string>
+    <string name="day_thursday">Jueves</string>
+    <string name="day_friday">Viernes</string>
+    <string name="day_saturday">Sábado</string>
+    <string name="day_sunday">Domingo</string>
+    <string name="place_name">Nombre del lugar</string>
+    <string name="place_radius">Radio: %1$d metros</string>
+    <string name="place_use_my_location">Usar mi ubicación actual</string>
+    <string name="place_location_pending">Aún no hay ubicación.</string>
+    <string name="place_location_searching">Buscando tu ubicación…</string>
+    <string name="place_location_found">Ubicación encontrada.</string>
+    <string name="place_location_failed">No se pudo obtener tu ubicación. Revisa que el GPS esté encendido.</string>
+    <string name="routine_action_play_playlist">Poner una lista</string>
+    <string name="routine_action_speak">Decir un mensaje por voz</string>
+    <string name="routine_action_volume">Cambiar el volumen</string>
+    <string name="routine_action_silence">Poner silencio</string>
+    <string name="routine_action_open_app">Abrir una aplicación</string>
+    <string name="routine_template_morning">Buenos días</string>
+    <string name="routine_template_home">En casa</string>
+    <string name="routine_template_car">En el auto</string>
+    <string name="routine_template_sleep">Modo dormir</string>
+    <string name="routine_template_rest">Modo descanso</string>
+    <string name="routine_template_blank">Rutina en blanco</string>
+    <string name="routine_shortcuts">Accesos rápidos de rutinas</string>
+    <string name="routine_shortcuts_desc">Encender o apagar una rutina desde un acceso directo.</string>
+    <string name="places">Lugares</string>
+    <string name="places_desc">Guarda los lugares donde estás con frecuencia y asigna a cada uno una lista de reproducción. Al llegar, suena su lista.</string>
+    <string name="place_add">Nuevo lugar</string>
+    <string name="place_radius">Radio del lugar en metros</string>
+    <string name="time_capsules">Cápsulas del tiempo</string>
+    <string name="time_capsules_desc">Guarda un mensaje que se abre en el futuro: en 1 mes, 3 meses, 6 meses, 1 año o 5 años. Se puede incluir la canción que suena ahora.</string>
+    <string name="capsule_add">Nueva cápsula del tiempo</string>
+    <string name="capsule_message">Mensaje para el futuro</string>
+    <string name="capsule_when">Abrir en</string>
+    <string name="capsule_1_month">1 mes</string>
+    <string name="capsule_3_months">3 meses</string>
+    <string name="capsule_6_months">6 meses</string>
+    <string name="capsule_1_year">1 año</string>
+    <string name="capsule_5_years">5 años</string>
+    <string name="capsule_include_song">Incluir la canción que suena ahora</string>
+    <string name="capsule_notification_title">Tu cápsula del tiempo está lista para abrir</string>
+    <string name="capsule_notification_with_song">%1$s — Canción de ese día: %2$s</string>
+    <string name="capsule_channel_name">Cápsulas del tiempo</string>
+    <string name="capsule_channel_desc">Avisos cuando una cápsula del tiempo está lista para abrir.</string>
+    <string name="capsule_empty">Aún no hay cápsulas del tiempo.</string>
+    <string name="capsule_open_date">Se abre el %1$s</string>
+    <string name="capsule_opened">Abierta</string>
+    <string name="capsule_add">Nueva cápsula</string>
+    <string name="capsule_open_in">Se abre en</string>
+    <string name="capsule_month_1">1 mes</string>
+    <string name="capsule_month_3">3 meses</string>
+    <string name="capsule_month_6">6 meses</string>
+    <string name="capsule_year_1">1 año</string>
+    <string name="capsule_year_5">5 años</string>
+    <string name="capsule_opened_title">Se abrió tu cápsula del tiempo</string>
+
+    <!-- M Music v1.10: grupo 4 notificaciones y control remoto -->
+    <string name="read_notifications">Leer notificaciones</string>
+    <string name="read_notifications_desc">Dice en voz alta quién escribe y el mensaje de las notificaciones, con la voz del asistente.</string>
+    <string name="read_notifications_car_only">Solo en el auto</string>
+    <string name="read_notifications_car_only_desc">Leer notificaciones solo con Android Auto o el Bluetooth del auto.</string>
+    <string name="read_notification_body">Leer también el mensaje</string>
+    <string name="read_notification_body_desc">Si se apaga, solo dice la aplicación y quién escribe.</string>
+    <string name="remote_control">Control remoto</string>
+    <string name="remote_control_desc">Controla la música desde otro teléfono, tableta o televisor en la misma red, o desde un navegador con PIN.</string>
+    <string name="remote_control_pin">PIN del control remoto</string>
+    <string name="remote_control_pin_empty">Aún no hay PIN. Pon un PIN de 4 cifras para usar el control remoto.</string>
+    <string name="remote_control_pin_set">PIN puesto. Quien esté en tu Wi-Fi y tenga el PIN puede controlar la música.</string>
+    <string name="remote_control_address">Dirección en esta red</string>
+    <string name="remote_control_wrong_pin">PIN incorrecto</string>
+
+    <!-- M Music v1.10: grupo 5 modo prestado y copia a Drive -->
+    <string name="borrowed_mode">Modo prestado</string>
+    <string name="borrowed_mode_desc">Quien use el teléfono solo ve la canción que suena y los botones de reproducir, pausar, anterior y siguiente. Para salir hace falta tu huella o el bloqueo del teléfono.</string>
+    <string name="borrowed_mode_exit">Salir del modo prestado</string>
+    <string name="drive_backup">Copia completa a Google Drive</string>
+    <string name="drive_backup_desc">Crea una copia COMPLETA (biblioteca, listas, carpetas, ecualizadores, rutinas, alarmas, ajustes y los datos de todas las funciones) y la guarda en tu propia cuenta de Google Drive. Nada se sube a servidores de la aplicación.</string>
+    <string name="drive_backup_save">Guardar copia completa en Drive</string>
+    <string name="drive_backup_saved">Copia guardada en Drive.</string>
+    <string name="drive_backup_failed">No se pudo guardar la copia.</string>
+
+    <!-- M Music v1.10: grupo 6 radio por estado de ánimo -->
+    <string name="mood_radio">Radio por estado de ánimo</string>
+    <string name="mood_radio_desc">Eliges cómo te sientes o qué vas a hacer, y se arma una radio con canciones que encajan, mezcladas, y empieza a sonar.</string>
+    <string name="mood_radio_error">No se pudo armar la radio. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="mood_happy">Contento</string>
+    <string name="mood_calm">Tranquilo</string>
+    <string name="mood_sad">Triste</string>
+    <string name="mood_energetic">Con energía</string>
+    <string name="mood_focus">Concentrado</string>
+    <string name="mood_party">De fiesta</string>
+    <string name="mood_romantic">Romántico</string>
+    <string name="mood_workout">Haciendo ejercicio</string>
+
+    <!-- M Music v1.10: grupo 7 órdenes por voz -->
+    <string name="voice_orders">Órdenes por voz para la música</string>
+    <string name="voice_orders_desc">Con la voz se puede: poner una canción, poner canciones parecidas, repetirla, preguntar qué canción sigue, ir a la canción número X de la cola, poner el temporizador de apagado, subir o bajar la velocidad y el tono, descargar, ver las listas, preguntar por la letra, reconocer la canción que suena, crear o renombrar una lista, y más.</string>
+    <string name="voice_assistant_anywhere">El asistente sin abrir la aplicación</string>
+    <string name="voice_assistant_anywhere_desc">Se le habla y controla M Music en segundo plano, desde el mosaico de ajustes rápidos.</string>
+    <string name="voice_per_device">Una voz distinta para cada dispositivo</string>
+    <string name="voice_per_device_desc">Asignar una voz distinta al auto, a la camioneta o al altavoz del teléfono, o apagar el anuncio en un dispositivo.</string>
+    <string name="duck_music_on_assistant">Bajar la música cuando habla el asistente</string>
+    <string name="duck_music_on_assistant_desc">La música baja un poco mientras el asistente habla y vuelve a subir al terminar.</string>
+    <string name="voice_command_hint">Di una orden…</string>
+    <string name="voice_command_not_understood">No entendí esa orden.</string>
+    <string name="assistant_voice">Voz del asistente</string>
+    <string name="assistant_voice_desc">Elegir una voz en específico dentro del motor de voz.</string>
+    <string name="assistant_voice_default">Voz predeterminada</string>
+    <string name="voice_per_device_no_device">No hay ningún dispositivo conectado ahora.</string>
+    <string name="voice_per_device_current">%1$s: %2$s</string>
+    <string name="voice_command_playing">Poniendo %1$s.</string>
+    <string name="voice_command_not_found">No encontré %1$s.</string>
+    <string name="voice_command_similar">Poniendo canciones parecidas.</string>
+    <string name="voice_command_repeat">Repetir: %1$s.</string>
+    <string name="repeat_off">apagado</string>
+    <string name="repeat_all">todo</string>
+    <string name="repeat_one">una</string>
+    <string name="voice_command_no_next">No hay canción siguiente.</string>
+    <string name="voice_command_next_is">La siguiente es %1$s.</string>
+    <string name="voice_command_go_to">Canción número %1$d.</string>
+    <string name="voice_command_number_out_of_range">Solo hay %1$d canciones en la cola.</string>
+    <string name="voice_command_timer">Temporizador puesto para %1$d minutos.</string>
+    <string name="voice_command_speed">Velocidad %1$.1f.</string>
+    <string name="voice_command_pitch">Tono %1$.1f.</string>
+    <string name="voice_command_downloading">Descargando la canción que suena.</string>
+    <string name="voice_command_no_song">No suena ninguna canción.</string>
+    <string name="voice_command_lyrics">Abriendo la letra.</string>
+    <string name="voice_command_now_playing">Suena: %1$s, de %2$s.</string>
+    <string name="voice_command_playlist_created">Lista %1$s creada.</string>
+    <string name="voice_command_playlist_renamed">Lista renombrada a %1$s.</string>
+    <string name="voice_command_playlist_not_found">No encontré la lista %1$s.</string>
+    <string name="voice_command_paused">Pausado.</string>
+    <string name="voice_command_resumed">Sonando.</string>
+    <string name="voice_command_next">Canción siguiente.</string>
+    <string name="voice_command_previous">Canción anterior.</string>
+    <string name="voice_command_volume_up">Volumen más alto.</string>
+    <string name="voice_command_volume_down">Volumen más bajo.</string>
+    <string name="voice_listening">Escuchando…</string>
+    <string name="voice_no_recognizer">Este teléfono no tiene reconocedor de voz.</string>
+    <string name="voice_command_send">Enviar</string>
+    <string name="qs_tile_voice_assistant">Asistente por voz</string>
+    <string name="voice_assistant_examples">Prueba diciendo: “pon Ozuna”, “canciones parecidas”, “repite”, “qué canción sigue”, “canción número 3”, “temporizador 15 minutos”, “más rápido”, “descarga”, “letra”, “crea lista fiesta”.</string>
+
+    <!-- M Music v1.10: grupo 8 salud -->
+    <string name="health_wellbeing">Salud y bienestar</string>
+    <string name="hearing_protection">Protección de la audición</string>
+    <string name="hearing_protection_desc">Si escuchas con el volumen alto, te avisa; si llevas muchos minutos con auriculares, te dice que descanses; si llegaste al límite diario con auriculares, también avisa.</string>
+    <string name="hearing_protection_off">Apagado</string>
+    <string name="hearing_protection_warn">Solo avisar</string>
+    <string name="hearing_protection_warn_lower">Avisar y bajar el volumen</string>
+    <string name="hearing_warning_loud">El volumen está muy alto. Cuida tu audición.</string>
+    <string name="hearing_warning_rest">Llevas un rato escuchando con auriculares. Descansa un poco.</string>
+    <string name="headphone_summary">Resumen de escucha con auriculares</string>
+    <string name="headphone_summary_today">Hoy con auriculares: %1$d minutos</string>
+    <string name="guided_breathing">Respiración guiada</string>
+    <string name="guided_breathing_desc">Una voz y una vibración te marcan cuándo inhalar y exhalar. Y “la música respira contigo”: sube un poco al inhalar y baja al exhalar.</string>
+    <string name="breathing_478">Relajación 4-7-8</string>
+    <string name="breathing_square">Cuadrada</string>
+    <string name="breathing_calm">Calma</string>
+    <string name="breathing_coherent">Coherente</string>
+    <string name="breathing_in">Inhala…</string>
+    <string name="breathing_hold">Aguanta…</string>
+    <string name="breathing_out">Exhala…</string>
+    <string name="breathing_start">Empezar a respirar</string>
+    <string name="breathing_stop">Parar</string>
+    <string name="compass_degrees">%1$d grados</string>
+    <string name="dedication_no_mic">Hace falta el permiso del micrófono para grabar la dedicatoria.</string>
+    <string name="dedication_record_failed">No se pudo grabar. Inténtalo de nuevo.</string>
+    <string name="dedication_stop">Parar la grabación</string>
+    <string name="dedication_recording">Grabando…</string>
+    <string name="dedication_message">Te dedico esta canción: %1$s</string>
+    <string name="dedication_no_whatsapp">WhatsApp no está instalado.</string>
+    <string-array name="compass_directions">
+        <item>Norte</item>
+        <item>Noreste</item>
+        <item>Este</item>
+        <item>Sureste</item>
+        <item>Sur</item>
+        <item>Suroeste</item>
+        <item>Oeste</item>
+        <item>Noroeste</item>
+    </string-array>
+    <string name="auto_ambient">Sonido de ambiente automático</string>
+    <string name="auto_ambient_desc">Suena un sonido de ambiente según la hora del día.</string>
+    <string name="study_mode">Modo estudio</string>
+    <string name="study_mode_desc">Música durante unos minutos y un descanso, una y otra vez, hasta que lo apagues.</string>
+    <string name="study_preset_25_5">25 minutos de concentración, 5 de descanso</string>
+    <string name="study_preset_50_10">50 minutos de concentración, 10 de descanso</string>
+    <string name="study_preset_custom">Minutos propios</string>
+    <string name="study_break_announce">Descanso de %1$d minutos. Descansa un poco.</string>
+    <string name="study_focus_announce">De vuelta a concentrarse. La música sigue.</string>
+    <string name="study_focus">Tiempo de estudio (minutos)</string>
+    <string name="study_break">Tiempo de descanso (minutos)</string>
+    <string name="compass">Brújula</string>
+    <string name="compass_desc">Te dice la dirección. Se calibra moviendo el teléfono dibujando un ocho.</string>
+    <string name="environment_alerts">Alertas del entorno</string>
+    <string name="environment_alerts_desc">Con auriculares puestos, el micrófono vigila el entorno y, si detecta una alarma, una sirena, un claxon o un sonido muy fuerte, te avisa. Nada de lo que oye el micrófono se guarda ni se envía.</string>
+    <string name="environment_alert">¡Sonido fuerte a tu alrededor!</string>
+    <string name="desk_clock">Reloj de mesa</string>
+    <string name="desk_clock_desc">Un reloj grande en la pantalla.</string>
+    <string name="dedications">Dedicatorias</string>
+    <string name="dedications_desc">Grabar una nota de voz para dedicar una canción y enviarla por WhatsApp. La nota se guarda solo en tu teléfono.</string>
+    <string name="dedication_record">Grabar dedicatoria</string>
+    <string name="dedication_send_whatsapp">Enviar por WhatsApp</string>
+
+    <!-- M Music v1.10: grupo 9 rankings y radio con locutor -->
+    <string name="rankings">Rankings</string>
+    <string name="ranking_period">Periodo</string>
+    <string name="ranking_day">Día</string>
+    <string name="ranking_week">Semana</string>
+    <string name="ranking_month">Mes</string>
+    <string name="ranking_year">Año</string>
+    <string name="radio_no_repeat">Radio con locutor que no repite</string>
+    <string name="radio_no_repeat_desc">El asistente anuncia cada canción y ninguna canción se repite hasta que suenen todas.</string>
+    <string name="ranking_play_all">Poner todo el ranking</string>
+    <string name="ranking_empty">Todavía no hay canciones escuchadas en este periodo.</string>
+
+    <!-- M Music v1.10: ecualizador por dispositivo -->
+    <string name="eq_per_device">Perfil de ecualizador por dispositivo</string>
+    <string name="eq_per_device_desc">Al conectar audífonos de cable o Bluetooth, se aplica solo el perfil asignado a ese dispositivo.</string>
+    <string name="eq_per_device_current">El sonido sale por: %1$s</string>
+    <string name="eq_per_device_none">Sin perfil para este dispositivo</string>
+    <string name="eq_per_device_choose">Elegir un perfil para este dispositivo</string>
+    <string name="hearing_profile_active">Perfil de audición activo: %1$s</string>
+    <string name="hearing_profile_none">Aún no hay perfil de audición. Haz la prueba para crear uno.</string>
+    <string name="hearing_profile_clear">Borrar el perfil de audición</string>
 </resources>

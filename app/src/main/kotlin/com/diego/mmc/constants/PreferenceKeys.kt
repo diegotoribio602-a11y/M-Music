@@ -803,3 +803,101 @@ val AutoBackupKey = booleanPreferencesKey("auto_backup_enabled")
 // #53 Escuchar sin conexión programado: cada día descarga las 20 canciones
 // más escuchadas que aún no están descargadas (solo con wifi).
 val OfflineListeningKey = booleanPreferencesKey("offline_listening_enabled")
+
+// ===== M Music v1.10 =====
+// Los datos nuevos de v1.10 (rutinas, lugares, cápsulas, BPM, lanzamientos
+// conocidos, etc.) se guardan como JSON en DataStore con estas claves, para
+// no tocar el esquema de Room (la migración 39→40 no se puede validar sin
+// el esquema 39.json, que no está en el repo).
+
+// Pantalla de bienvenida (v1.10): se muestra al abrir la app por primera
+// vez sin sesión. Una vez vista (o iniciada la sesión) no vuelve a salir.
+val WelcomeSeenKey = booleanPreferencesKey("welcome_seen")
+
+// Actualización automática (v1.10): si está activa, al haber una versión
+// nueva la app la descarga sola y abre el instalador, sin ir a Ajustes >
+// Actualizador. Activada por defecto, como lo pidió Diego.
+val AutoUpdateKey = booleanPreferencesKey("auto_update_enabled")
+
+// Versión del APK ya descargado por la actualización automática (tag, p.
+// ej. "v1.10"), para no volver a descargarlo en cada arranque.
+val AutoUpdateDownloadedVersionKey = stringPreferencesKey("auto_update_downloaded_version")
+
+// Novedades (v1.10): versión de las novedades ya mostradas al abrir.
+// Al cambiar de versión se muestran las novedades de la nueva versión.
+val NovedadesShownVersionKey = stringPreferencesKey("novedades_shown_version")
+
+// #127 Avisos de lanzamientos nuevos: avisar cuando un artista seguido
+// publica algo nuevo. Activado por defecto.
+val NewReleasesAlertsKey = booleanPreferencesKey("new_releases_alerts")
+// Mapa JSON artistaId -> lista de ids de lanzamientos ya conocidos.
+val KnownReleasesKey = stringPreferencesKey("known_releases_json")
+
+// #145 Iconos de temporada: alias de actividad activo actualmente.
+val SeasonalIconAliasKey = stringPreferencesKey("seasonal_icon_alias")
+
+// #145 Iconos de temporada: cambiar el icono según la fecha.
+val SeasonalIconsKey = booleanPreferencesKey("seasonal_icons_enabled")
+
+// Grupo 1 — #9 Modo DJ: calcular el BPM y mezclar en el compás.
+val DjModeKey = booleanPreferencesKey("dj_mode_enabled")
+// #9 Modo DJ: igualar la velocidad según el BPM.
+val DjSpeedMatchKey = booleanPreferencesKey("dj_speed_match")
+// Mapa JSON songId -> BPM estimado (se aprende mientras suenan).
+val SongBpmJsonKey = stringPreferencesKey("song_bpm_json")
+
+// Grupo 2 — Efectos de audio #84–#93.
+val ReverbKey = stringPreferencesKey("audio_reverb") // off|studio|small|medium|hall|cathedral|tiles
+val ExciterKey = booleanPreferencesKey("audio_exciter")
+val EightDKey = booleanPreferencesKey("audio_8d")
+val EightDMotionKey = booleanPreferencesKey("audio_8d_motion")
+val AmbientMixKey = stringPreferencesKey("ambient_mix_json") // sonidos activos y volumen
+val BinauralKey = stringPreferencesKey("binaural_preset") // off|relax|focus|sleep|energy
+val HearingBalanceKey = floatPreferencesKey("hearing_balance") // -1..1, de la prueba #92
+val HearingProfileKey = stringPreferencesKey("hearing_profile_json") // resultado de la prueba
+val VisualizerKey = booleanPreferencesKey("audio_visualizer")
+
+// Grupo 3 — Rutinas, lugares y cápsulas #101–#109 (JSON en DataStore).
+val RoutinesJsonKey = stringPreferencesKey("routines_json")
+val PlacesJsonKey = stringPreferencesKey("places_json")
+val CapsulesJsonKey = stringPreferencesKey("capsules_json")
+// #106–#107 Lugares: si ya se estaba dentro de cada lugar (id -> true/false).
+val PlaceStateJsonKey = stringPreferencesKey("place_state_json")
+
+// Grupo 4 — Leer notificaciones #118–#121 y control remoto #122–#123.
+val ReadNotificationsKey = booleanPreferencesKey("read_notifications")
+val ReadNotificationsCarOnlyKey = booleanPreferencesKey("read_notifications_car_only")
+val ReadNotificationBodyKey = booleanPreferencesKey("read_notification_body")
+val RemoteControlKey = booleanPreferencesKey("remote_control_enabled")
+val RemoteControlPinKey = stringPreferencesKey("remote_control_pin")
+// #121–#123 Control remoto: dirección actual (http://192.168.x.x:puerto).
+val RemoteControlAddressKey = stringPreferencesKey("remote_control_address")
+
+// Grupo 5 — #146 Modo prestado y #74 copia completa a Google Drive.
+val BorrowedModeKey = booleanPreferencesKey("borrowed_mode_enabled")
+val DriveBackupUriKey = stringPreferencesKey("drive_backup_uri")
+
+// Grupo 6 — #23 Radio por estado de ánimo (sin clave: se elige al momento).
+
+// Grupo 7 — Asistente #99/#100/#96/#16.
+val VoiceOrdersKey = booleanPreferencesKey("voice_orders_enabled")
+val AssistantVoicePerDeviceJsonKey = stringPreferencesKey("assistant_voice_per_device_json")
+val DuckMusicOnAssistantKey = booleanPreferencesKey("duck_music_on_assistant")
+
+// Grupo 8 — Salud y bienestar #148–#156.
+val HearingProtectionKey = stringPreferencesKey("hearing_protection") // off|warn|warn_lower
+val HeadphoneMinutesJsonKey = stringPreferencesKey("headphone_minutes_json") // fecha -> minutos
+val AutoAmbientKey = booleanPreferencesKey("auto_ambient_enabled")
+val StudyModeKey = stringPreferencesKey("study_mode") // off|25-5|50-10|personalizado
+val StudyFocusMinutesKey = intPreferencesKey("study_focus_minutes")
+val StudyBreakMinutesKey = intPreferencesKey("study_break_minutes")
+val EnvironmentAlertsKey = booleanPreferencesKey("environment_alerts")
+val DedicationDraftKey = stringPreferencesKey("dedication_draft_json")
+
+// Grupo 9 — Voz específica del motor, rankings, radio con locutor.
+val AssistantVoiceKey = stringPreferencesKey("assistant_voice") // nombre de voz TTS
+val RankingPeriodKey = stringPreferencesKey("ranking_period") // day|week|month|year
+val RadioNoRepeatKey = booleanPreferencesKey("radio_no_repeat")
+
+// #79/#80 Perfil de ecualizador por dispositivo Bluetooth (nombre -> perfil).
+val EqProfilePerDeviceJsonKey = stringPreferencesKey("eq_profile_per_device_json")

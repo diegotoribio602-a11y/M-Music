@@ -124,6 +124,34 @@ fun BackupAndRestore(
                 viewModel.backup(context, uri)
             }
         }
+    // M Music v1.10 (#74): respaldo completo a Google Drive. Se elige
+    // una carpeta de Drive una vez (con el selector del sistema, que
+    // muestra Google Drive) y el respaldo se guarda ahí.
+    val (driveBackupFolder, onDriveBackupFolderChange) = rememberPreference(
+        com.diego.mmc.constants.DriveBackupUriKey,
+        defaultValue = "",
+    )
+    var driveBackupStatus by remember { mutableStateOf("") }
+    val driveFolderLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                } catch (_: Exception) {
+                }
+                onDriveBackupFolderChange(uri.toString())
+                saveDriveBackup(context, viewModel, uri) { ok ->
+                    driveBackupStatus =
+                        context.getString(
+                            if (ok) R.string.drive_backup_saved else R.string.drive_backup_failed,
+                        )
+                }
+            }
+        }
     val restoreLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -232,6 +260,32 @@ fun BackupAndRestore(
                             val checked = !autoBackup
                             onAutoBackupChange(checked)
                             BackgroundWorkScheduler.setAutoBackupEnabled(context, checked)
+                        },
+                    ),
+                    // M Music v1.10 (#74): respaldo completo a Google Drive.
+                    Material3SettingsItem(
+                        title = { Text(stringResource(R.string.drive_backup)) },
+                        description = {
+                            Text(
+                                stringResource(R.string.drive_backup_desc) +
+                                    if (driveBackupStatus.isNotBlank()) "\n$driveBackupStatus" else "",
+                            )
+                        },
+                        icon = painterResource(R.drawable.backup),
+                        onClick = {
+                            val savedFolder = driveBackupFolder.takeIf { it.isNotBlank() }?.let {
+                                runCatching { android.net.Uri.parse(it) }.getOrNull()
+                            }
+                            if (savedFolder != null) {
+                                saveDriveBackup(context, viewModel, savedFolder) { ok ->
+                                    driveBackupStatus =
+                                        context.getString(
+                                            if (ok) R.string.drive_backup_saved else R.string.drive_backup_failed,
+                                        )
+                                }
+                            } else {
+                                driveFolderLauncher.launch(null)
+                            }
                         },
                     ),
                     Material3SettingsItem(
@@ -504,4 +558,43 @@ fun BackupAndRestore(
             }
         }
     }
+}
+
+/**
+ * M Music v1.10 (#74): guarda el respaldo completo en una carpeta de
+ * Google Drive (elegida con el selector del sistema). Crea un archivo
+ * nuevo con la fecha en la carpeta y escribe ahí el respaldo. Devuelve
+ * true si se guardó bien.
+ */
+private fun saveDriveBackup(
+    context: android.content.Context,
+    viewModel: com.diego.mmc.viewmodels.BackupRestoreViewModel,
+    folderUri: android.net.Uri,
+    onDone: (Boolean) -> Unit,
+) {
+    val formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
+    val fileName = "M-Music_${LocalDateTime.now().format(formatter)}.backup"
+    val fileUri =
+        runCatching {
+            android.provider.DocumentsContract.createDocument(
+                context.contentResolver,
+                folderUri,
+                "application/octet-stream",
+                fileName,
+            )
+        }.getOrNull()
+    if (fileUri == null) {
+        onDone(false)
+        return
+    }
+    // viewModel.backup escribe el respaldo y avisa con un Toast; aquí
+    // solo comprobamos que el archivo quedó con contenido.
+    viewModel.backup(context, fileUri)
+    val ok =
+        runCatching {
+            context.contentResolver.openFileDescriptor(fileUri, "r")?.use {
+                it.statSize > 0
+            } ?: false
+        }.getOrDefault(false)
+    onDone(ok)
 }

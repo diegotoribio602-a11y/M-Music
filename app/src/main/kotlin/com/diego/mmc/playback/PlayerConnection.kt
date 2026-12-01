@@ -329,6 +329,96 @@ class PlayerConnection(
         service.toggleMute()
     }
 
+    /**
+     * M Music v1.10 (#99): órdenes por voz. Cambia el modo de repetición
+     * (apagado → todo → una) y devuelve el modo nuevo.
+     */
+    fun cycleRepeatMode(): Int {
+        val player = getPlayerOrNull() ?: return Player.REPEAT_MODE_OFF
+        val next = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        player.repeatMode = next
+        return next
+    }
+
+    /**
+     * M Music v1.10 (#99): órdenes por voz. Arranca el temporizador de
+     * apagado con los minutos dados.
+     */
+    fun startSleepTimer(minutes: Int) {
+        try {
+            service.sleepTimer?.start(minutes)
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Error starting sleep timer")
+        }
+    }
+
+    /**
+     * M Music v1.10 (#99): órdenes por voz. Sube o baja la velocidad de
+     * reproducción en pasos de 0,1 (entre 0,5 y 2) y devuelve la nueva.
+     */
+    fun changeSpeed(delta: Float): Float {
+        val player = getPlayerOrNull() ?: return 1f
+        val current = player.playbackParameters.speed
+        val next = (current + delta).coerceIn(0.5f, 2f)
+        player.playbackParameters = player.playbackParameters.withSpeed(next)
+        return next
+    }
+
+    /**
+     * M Music v1.10 (#99): órdenes por voz. Sube o baja el tono en pasos
+     * de 0,1 (entre 0,5 y 2) y devuelve el nuevo.
+     */
+    fun changePitch(delta: Float): Float {
+        val player = getPlayerOrNull() ?: return 1f
+        val current = player.playbackParameters.pitch
+        val next = (current + delta).coerceIn(0.5f, 2f)
+        player.playbackParameters = player.playbackParameters.withPitch(next)
+        return next
+    }
+
+    /**
+     * M Music v1.10 (#99): órdenes por voz. Salta a la canción número
+     * [index] (0 = primera) de la cola actual.
+     */
+    fun seekToQueueIndex(index: Int) {
+        val player = getPlayerOrNull() ?: return
+        if (index in 0 until player.mediaItemCount) {
+            player.seekToDefaultPosition(index)
+            player.play()
+        }
+    }
+
+    /**
+     * M Music v1.10 (#99): órdenes por voz. Descarga la canción que
+     * suena ahora mismo.
+     */
+    fun downloadCurrentSong(): Boolean {
+        val song = currentSong.value ?: return false
+        return try {
+            service.downloadUtil.download(song.song.id)
+            true
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Error downloading current song")
+            false
+        }
+    }
+
+    /**
+     * M Music v1.10 (grupo 8): respiración guiada. Sube o baja la
+     * música con la respiración (1 = normal, 0,6 = más baja).
+     */
+    fun setBreathingVolume(multiplier: Float) {
+        try {
+            service.setBreathingVolumeMultiplier(multiplier)
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Error setting breathing volume")
+        }
+    }
+
     fun setMuted(muted: Boolean) {
         service.setMuted(muted)
     }

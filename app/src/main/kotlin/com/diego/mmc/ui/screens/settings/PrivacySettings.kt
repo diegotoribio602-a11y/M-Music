@@ -26,8 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +38,7 @@ import com.diego.mmc.LocalDatabase
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
 import com.diego.mmc.constants.AppLockKey
+import com.diego.mmc.constants.BorrowedModeKey
 import com.diego.mmc.constants.DisableScreenshotKey
 import com.diego.mmc.constants.PauseListenHistoryKey
 import com.diego.mmc.constants.PrivateSessionKey
@@ -45,14 +48,19 @@ import com.diego.mmc.ui.component.IconButton
 import com.diego.mmc.ui.component.Material3SettingsGroup
 import com.diego.mmc.ui.component.Material3SettingsItem
 import com.diego.mmc.ui.utils.backToMain
+import com.diego.mmc.utils.dataStore
 import com.diego.mmc.utils.rememberBiometricAuth
 import com.diego.mmc.utils.rememberPreference
+import com.diego.mmc.utils.safeDataStoreEdit
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrivacySettings(
     navController: NavController
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val database = LocalDatabase.current
     val (pauseListenHistory, onPauseListenHistoryChange) = rememberPreference(
         key = PauseListenHistoryKey,
@@ -316,6 +324,20 @@ fun PrivacySettings(
                         } else {
                             showNoBiometricDialog = true
                         }
+                    }
+                ),
+                // M Music v1.10 (#146): modo prestado.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.share),
+                    title = { Text(stringResource(R.string.borrowed_mode)) },
+                    description = { Text(stringResource(R.string.borrowed_mode_desc)) },
+                    onClick = {
+                        scope.launch {
+                            context.safeDataStoreEdit {
+                                it[BorrowedModeKey] = true
+                            }
+                        }
+                        navController.navigate("borrowed_mode")
                     }
                 )
             )

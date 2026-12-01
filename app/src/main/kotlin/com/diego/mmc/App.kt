@@ -32,6 +32,7 @@ import com.diego.mmc.constants.*
 import com.diego.mmc.di.ApplicationScope
 import com.diego.mmc.extensions.toEnum
 import com.diego.mmc.extensions.toInetSocketAddress
+import com.diego.mmc.utils.BackgroundWorkScheduler
 import com.diego.mmc.utils.CrashHandler
 import com.diego.mmc.utils.ArtistNameAliases
 import com.diego.mmc.utils.InnerTubeXPlayer
@@ -181,6 +182,46 @@ class App :
 
         YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
 
+        // M Music v1.10 (#127): avisos de lanzamientos nuevos, una vez al
+        // día (activados por defecto). Se programa al arrancar para que
+        // funcione aunque Diego nunca abra los ajustes.
+        BackgroundWorkScheduler.setNewReleasesAlertsEnabled(
+            this@App,
+            settings[NewReleasesAlertsKey] ?: true,
+        )
+
+        // M Music v1.10 (#145): iconos de temporada según la fecha.
+        val installDate =
+            runCatching {
+                val info =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        packageManager.getPackageInfo(
+                            packageName,
+                            PackageManager.PackageInfoFlags.of(0),
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageInfo(packageName, 0)
+                    }
+                java.time.Instant.ofEpochMilli(info.firstInstallTime)
+                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            }.getOrNull()
+        val activeAlias =
+            SeasonalIcon.apply(
+                this@App,
+                settings[SeasonalIconsKey] ?: true,
+                settings[SeasonalIconAliasKey] ?: "",
+                installDate,
+            )
+        if (activeAlias != (settings[SeasonalIconAliasKey] ?: "")) {
+            safeDataStoreEdit { it[SeasonalIconAliasKey] = activeAlias }
+        }
+
+        // M Music v1.10 (#101–#109): rutinas, lugares y cápsulas.
+        com.diego.mmc.playback.routines.RoutineScheduler.scheduleFromPreferences(this@App)
+        com.diego.mmc.playback.routines.RoutinesBackgroundWork.schedule(this@App)
+        com.diego.mmc.playback.routines.RoutinesBackgroundWork.createCapsuleChannel(this@App)
+
         val channel =
             NotificationChannel(
                 "updates",
@@ -202,6 +243,17 @@ class App :
                 description = getString(R.string.anniversary_channel_desc)
             }
         nm.createNotificationChannel(anniversaryChannel)
+
+        // M Music v1.10 (#127): canal de los avisos de lanzamientos nuevos.
+        val newReleasesChannel =
+            NotificationChannel(
+                "new_releases",
+                getString(R.string.new_releases_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply {
+                description = getString(R.string.new_releases_channel_desc)
+            }
+        nm.createNotificationChannel(newReleasesChannel)
     }
 
     private fun observeSettingsChanges() {

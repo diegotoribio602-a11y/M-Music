@@ -115,6 +115,22 @@ import com.diego.mmc.constants.AutoplayKey
 import com.diego.mmc.constants.CrossfadeDurationKey
 import com.diego.mmc.constants.CrossfadeEnabledKey
 import com.diego.mmc.constants.CrossfadeGaplessKey
+import com.diego.mmc.constants.DjModeKey
+import com.diego.mmc.constants.DjSpeedMatchKey
+import com.diego.mmc.constants.SongBpmJsonKey
+import com.diego.mmc.constants.ReverbKey
+import com.diego.mmc.constants.ExciterKey
+import com.diego.mmc.constants.EightDKey
+import com.diego.mmc.constants.EightDMotionKey
+import com.diego.mmc.constants.AmbientMixKey
+import com.diego.mmc.constants.BinauralKey
+import com.diego.mmc.constants.HearingProfileKey
+import com.diego.mmc.constants.HearingBalanceKey
+import com.diego.mmc.constants.VisualizerKey
+import com.diego.mmc.constants.RemoteControlKey
+import com.diego.mmc.constants.EqProfilePerDeviceJsonKey
+import com.diego.mmc.constants.RadioNoRepeatKey
+import com.diego.mmc.constants.EnvironmentAlertsKey
 import com.diego.mmc.constants.DisableLoadMoreWhenRepeatAllKey
 import com.diego.mmc.constants.DiscordActivityNameKey
 import com.diego.mmc.constants.DiscordActivityTypeKey
@@ -199,6 +215,8 @@ import com.diego.mmc.models.PersistQueue
 import com.diego.mmc.models.toMediaMetadata
 import com.diego.mmc.playback.alarm.MusicAlarmScheduler
 import com.diego.mmc.playback.alarm.MusicAlarmStore
+import com.diego.mmc.eq.audio.AudioEffectsProcessor
+import com.diego.mmc.playback.audio.BpmAudioProcessor
 import com.diego.mmc.playback.audio.SilenceDetectorAudioProcessor
 import com.diego.mmc.playback.queues.EmptyQueue
 import com.diego.mmc.playback.queues.ListQueue
@@ -361,6 +379,25 @@ class MusicService :
     val isMuted = MutableStateFlow(false)
     private val sleepTimerVolumeMultiplier = MutableStateFlow(1f)
     private val audioFocusVolumeMultiplier = MutableStateFlow(1f)
+    // M Music v1.10 (#16): mientras habla el asistente, la música baja.
+    private val assistantDuckMultiplier = MutableStateFlow(1f)
+    // M Music v1.10 (grupo 8): respiración guiada; la música respira.
+    private val breathingVolumeMultiplier = MutableStateFlow(1f)
+
+    /**
+     * M Music v1.10 (#16): crea el anunciador de voz y le conecta el
+     * bajar la música mientras habla. Una sola instancia para todo el
+     * servicio.
+     */
+    private fun getVoiceAnnouncer(): com.diego.mmc.utils.VoiceAnnouncer {
+        return voiceAnnouncer ?: com.diego.mmc.utils.VoiceAnnouncer(applicationContext).also {
+            it.onSpeakingChanged = { speaking ->
+                assistantDuckMultiplier.value = if (speaking) 0.3f else 1f
+                applyEffectiveVolume()
+            }
+            voiceAnnouncer = it
+        }
+    }
 
     fun toggleMute() {
         val newMutedState = !isMuted.value
@@ -378,9 +415,20 @@ class MusicService :
         muted: Boolean = isMuted.value,
         sleepTimerMultiplier: Float = sleepTimerVolumeMultiplier.value,
         focusMultiplier: Float = audioFocusVolumeMultiplier.value,
+        duckMultiplier: Float = assistantDuckMultiplier.value,
+        breathingMultiplier: Float = breathingVolumeMultiplier.value,
     ): Float {
         if (muted) return 0f
-        return (volume * sleepTimerMultiplier * focusMultiplier).coerceIn(0f, 1f)
+        return (volume * sleepTimerMultiplier * focusMultiplier * duckMultiplier * breathingMultiplier).coerceIn(0f, 1f)
+    }
+
+    /**
+     * M Music v1.10 (grupo 8): la respiración guiada sube y baja la
+     * música con la respiración (1 = normal, 0,6 = más baja).
+     */
+    fun setBreathingVolumeMultiplier(multiplier: Float) {
+        breathingVolumeMultiplier.value = multiplier.coerceIn(0.5f, 1f)
+        applyEffectiveVolume()
     }
 
     private fun applyEffectiveVolume() {
@@ -421,6 +469,14 @@ class MusicService :
     val playerFlow = _playerFlow.asStateFlow()
 
     private val playerSilenceProcessors = HashMap<Player, SilenceDetectorAudioProcessor>()
+
+    // M Music v1.10 (#9): Modo DJ — detector de ritmo por reproductor.
+    private val playerBpmProcessors = HashMap<Player, BpmAudioProcessor>()
+    // M Music v1.10 (efectos #84–#93): procesador de efectos por reproductor.
+    private val playerEffectsProcessors = HashMap<Player, AudioEffectsProcessor>()
+    private var djModeEnabledCached = false
+    private var djSpeedMatchCached = false
+    private var djBpmMapCached = mapOf<String, Int>()
 
     private val instantSilenceSkipEnabled = MutableStateFlow(false)
 
@@ -599,8 +655,33 @@ class MusicService :
                         }
                     }
                 }
+                // M Music v1.10 (#93): ecualizador por dispositivo.
+                applyDeviceEqProfile()
+            }
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                super.onAudioDevicesRemoved(removedDevices)
+                // M Music v1.10 (#93): al desconectar, aplicar el perfil
+                // del dispositivo que queda sonando.
+                applyDeviceEqProfile()
             }
         }
+
+    // M Music v1.10 (#93): aplica el perfil de ecualizador guardado para
+    // el dispositivo por el que sale el sonido ahora mismo, si tiene uno.
+    private fun applyDeviceEqProfile() {
+        scope.launch {
+            val mapJson =
+                dataStore.data.map { it[EqProfilePerDeviceJsonKey] ?: "{}" }.first()
+            val device = com.diego.mmc.utils.AudioDeviceHelper.currentOutputDeviceName(this@MusicService)
+            val profileId =
+                runCatching { org.json.JSONObject(mapJson).optString(device, "") }.getOrDefault("")
+            if (profileId.isNotEmpty()) {
+                eqProfileRepository.setActiveProfile(profileId)
+                Timber.tag("DeviceEQ").i("Applied EQ profile $profileId for device $device")
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -780,6 +861,38 @@ class MusicService :
         registerReceiver(screenStateReceiver, screenStateFilter)
 
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
+        // M Music v1.10 (#93): aplicar el perfil del dispositivo actual.
+        applyDeviceEqProfile()
+
+        // M Music v1.10 (#121–#123): control remoto por Wi-Fi.
+        remoteControlServer =
+            RemoteControlServer(
+                applicationContext,
+                playerProvider = { if (::player.isInitialized) player else null },
+                songInfoProvider = {
+                    val metadata = runCatching { player.currentMetadata }.getOrNull()
+                    val title = metadata?.title.orEmpty()
+                    val artist = metadata?.artists?.joinToString(", ") { it.name }.orEmpty()
+                    title to artist
+                },
+            )
+        scope.launch {
+            dataStore.data.map { it[RemoteControlKey] ?: false }.distinctUntilChanged().collect { enabled ->
+                if (enabled) remoteControlServer?.start() else remoteControlServer?.stop()
+            }
+        }
+
+        // M Music v1.10 (grupo 8): salud y bienestar (protección auditiva,
+        // minutos con audífonos, modo estudio, ambiente automático).
+        healthMonitor = HealthMonitor(applicationContext, this, scope).also { it.start() }
+
+        // M Music v1.10 (grupo 8): alertas del entorno (micrófono).
+        environmentAlertMonitor = EnvironmentAlertMonitor(applicationContext, scope)
+        scope.launch {
+            dataStore.data.map { it[EnvironmentAlertsKey] ?: false }.distinctUntilChanged().collect { enabled ->
+                if (enabled) environmentAlertMonitor?.start() else environmentAlertMonitor?.stop()
+            }
+        }
 
         audioQuality = startupPrefs!![AudioQualityKey]?.let { value ->
             if (value == "VERY_HIGH") com.diego.mmc.constants.AudioQuality.HIGH
@@ -1205,15 +1318,90 @@ class MusicService :
                     prefs[CrossfadeGaplessKey] ?: true,
                 )
             },
+            // M Music v1.10 (#9): el modo DJ encadena las canciones sin
+            // silencio aunque el fundido esté apagado.
+            dataStore.data.map { it[DjModeKey] ?: false },
             listenTogetherManager.roomState,
-        ) { (enabled, duration, gapless), roomState ->
-            Triple(enabled && roomState == null, duration, gapless)
+        ) { (enabled, duration, gapless), djMode, roomState ->
+            Triple((enabled || djMode) && roomState == null, duration, gapless || djMode)
         }.distinctUntilChanged()
             .collect(scope) { (enabled, duration, gapless) ->
                 crossfadeEnabled = enabled
                 crossfadeDuration = duration * 1000f // Convert to ms
                 crossfadeGapless = gapless
             }
+
+        // M Music v1.10 (#9): Modo DJ — observa el modo y el mapa de BPM.
+        scope.launch {
+            dataStore.data.map { it[DjModeKey] ?: false }.distinctUntilChanged().collect {
+                djModeEnabledCached = it
+            }
+        }
+        scope.launch {
+            dataStore.data.map { it[DjSpeedMatchKey] ?: false }.distinctUntilChanged().collect {
+                djSpeedMatchCached = it
+            }
+        }
+        scope.launch {
+            dataStore.data.map { it[SongBpmJsonKey] ?: "{}" }.distinctUntilChanged().collect { json ->
+                djBpmMapCached =
+                    runCatching {
+                        val obj = org.json.JSONObject(json)
+                        val map = mutableMapOf<String, Int>()
+                        obj.keys().forEach { key -> map[key] = obj.getInt(key) }
+                        map.toMap()
+                    }.getOrDefault(emptyMap())
+            }
+        }
+
+        // M Music v1.10 (efectos #84–#93): aplica los efectos a todos los
+        // reproductores cuando cambian las preferencias.
+        scope.launch {
+            dataStore.data.collect { prefs ->
+                val reverb = prefs[ReverbKey] ?: "off"
+                val exciter = if (prefs[ExciterKey] == true) 0.5f else 0f
+                val eightD = (prefs[EightDKey] == true) && (prefs[EightDMotionKey] != false)
+                val ambientJson = prefs[AmbientMixKey] ?: "{}"
+                val (ambientMix, ambientLevel) =
+                    runCatching {
+                        val obj = org.json.JSONObject(ambientJson)
+                        (obj.optString("sound", "off")) to obj.optDouble("level", 0.15).toFloat()
+                    }.getOrDefault("off" to 0.15f)
+                val binauralPreset = prefs[BinauralKey] ?: "off"
+                val binauralBeat =
+                    when (binauralPreset) {
+                        "relax" -> 6f
+                        "focus" -> 14f
+                        "sleep" -> 4f
+                        "energy" -> 20f
+                        else -> 10f
+                    }
+                val hearingJson = prefs[HearingProfileKey] ?: "{}"
+                val hearingProfile =
+                    runCatching {
+                        val obj = org.json.JSONObject(hearingJson)
+                        val map = mutableMapOf<Int, Float>()
+                        obj.keys().forEach { key ->
+                            key.toIntOrNull()?.let { freq -> map[freq] = obj.getDouble(key).toFloat() }
+                        }
+                        map.toMap()
+                    }.getOrDefault(emptyMap())
+                val balance = prefs[HearingBalanceKey] ?: 0f
+                val visualizer = prefs[VisualizerKey] == true
+                playerEffectsProcessors.values.forEach { processor ->
+                    processor.reverbPreset = reverb
+                    processor.exciterAmount = exciter
+                    processor.eightDEnabled = eightD
+                    processor.ambientMix = ambientMix
+                    processor.ambientLevel = ambientLevel.coerceIn(0f, 0.5f)
+                    processor.binauralEnabled = binauralPreset != "off"
+                    processor.binauralBeatHz = binauralBeat
+                    processor.hearingProfile = hearingProfile
+                    processor.hearingBalance = balance.coerceIn(-1f, 1f)
+                    processor.visualizerEnabled = visualizer
+                }
+            }
+        }
 
         // Observe and cache common preferences to avoid runBlocking reads in playback callbacks
         scope.launch {
@@ -1348,6 +1536,13 @@ class MusicService :
 
         val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
 
+        // M Music v1.10 (#9): Modo DJ — aprende el ritmo mientras suena.
+        val bpmProcessor = BpmAudioProcessor()
+
+        // M Music v1.10 (efectos #84–#93): reverberación, excitador, 8D,
+        // ambiente, binaurales, perfil de audición y visualizador.
+        val effectsProcessor = AudioEffectsProcessor()
+
         // Set initial state — use pre-read prefs when available, otherwise fall back to DataStore
         val useAudioTrackPlaybackParams = if (prefs != null) {
             val skipSilence = prefs[SkipSilenceKey] ?: false
@@ -1370,7 +1565,7 @@ class MusicService :
                 .setMediaSourceFactory(
                     createMediaSourceFactory(normalizationProcessor) { createdPlayer },
                 )
-                .setRenderersFactory(createRenderersFactory(normalizationProcessor, eqProcessor, silenceProcessor, useAudioTrackPlaybackParams))
+                .setRenderersFactory(createRenderersFactory(normalizationProcessor, eqProcessor, silenceProcessor, bpmProcessor, effectsProcessor, useAudioTrackPlaybackParams))
                 .setLoadControl(
                     // Start playback once ~750ms is buffered (media3's default is 1000ms) so first
                     // audio is audible a touch sooner. min/max/after-rebuffer match the media3 1.x
@@ -1397,6 +1592,14 @@ class MusicService :
 
         playerNormalizationProcessors[player] = normalizationProcessor
         playerSilenceProcessors[player] = silenceProcessor
+        playerBpmProcessors[player] = bpmProcessor
+        playerEffectsProcessors[player] = effectsProcessor
+        // M Music v1.10 (#92): el espectro del visualizador.
+        scope.launch {
+            effectsProcessor.spectrum.collect { bands ->
+                com.diego.mmc.eq.audio.VisualizerData.update(bands)
+            }
+        }
         playerEqualizerProcessors[player] = eqProcessor
         equalizerService.addAudioProcessor(eqProcessor)
 
@@ -2606,6 +2809,65 @@ class MusicService :
         mediaItem: MediaItem?,
         reason: Int,
     ) {
+        // M Music v1.10 (grupo 9): radio con locutor que no repite. Una
+        // cola nueva vacía la lista de canciones ya sonadas.
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+            radioPlayedIds.clear()
+            radioSkipStreak = 0
+        }
+        if (mediaItem != null && dataStore.get(RadioNoRepeatKey, false)) {
+            val songId = mediaItem.mediaId
+            if (songId in radioPlayedIds) {
+                // Ya sonó en esta radio: saltar a la siguiente sin
+                // anunciarla. Si se salta muchas seguidas, parar para no
+                // quedarse dando vueltas en una cola corta.
+                radioSkipStreak++
+                if (radioSkipStreak <= MAX_RADIO_SKIPS && player.hasNextMediaItem()) {
+                    player.seekToNext()
+                    return
+                }
+            } else {
+                radioPlayedIds.add(songId)
+                radioSkipStreak = 0
+                // El locutor anuncia cada canción de la radio.
+                if (player.playWhenReady) {
+                    maybeAnnounceSong(mediaItem, force = true)
+                }
+            }
+        }
+        // M Music v1.10 (#9): Modo DJ — guardar el ritmo aprendido de la
+        // canción que termina y preparar la siguiente.
+        val outgoingId = lastTransitionedMediaId
+        playerBpmProcessors[player]?.let { bpmProcessor ->
+            val bpm = bpmProcessor.estimateBpm()
+            if (outgoingId != null && bpm != null && djBpmMapCached[outgoingId] == null) {
+                djBpmMapCached = djBpmMapCached + (outgoingId to bpm)
+                scope.launch {
+                    safeDataStoreEdit { prefs ->
+                        val json = org.json.JSONObject(prefs[SongBpmJsonKey] ?: "{}")
+                        json.put(outgoingId, bpm)
+                        prefs[SongBpmJsonKey] = json.toString()
+                    }
+                }
+                Timber.tag("DjMode").i("Learned BPM $bpm for $outgoingId")
+            }
+            bpmProcessor.resetTracking()
+        }
+        // M Music v1.10 (#9): igualar la velocidad al ritmo de la canción
+        // que acaba de terminar, para que la mezcla caiga en el compás.
+        // Si no se conoce el ritmo de alguna de las dos, se vuelve a la
+        // velocidad normal para no dejar una velocidad vieja puesta.
+        if (djModeEnabledCached && djSpeedMatchCached && mediaItem != null) {
+            val newBpm = djBpmMapCached[mediaItem.mediaId]
+            val oldBpm = outgoingId?.let { djBpmMapCached[it] }
+            if (newBpm != null && oldBpm != null && newBpm > 0 && oldBpm > 0) {
+                val ratio = (oldBpm.toFloat() / newBpm).coerceIn(0.8f, 1.25f)
+                player.setPlaybackSpeed(ratio)
+                Timber.tag("DjMode").i("Speed match: $oldBpm -> $newBpm BPM, speed $ratio")
+            } else if (player.playbackParameters.speed != 1f) {
+                player.setPlaybackSpeed(1f)
+            }
+        }
         // Only natural completion transitions mark the previous track as fully cached,
         // never a manual skip or seek. Read lastTransitionedMediaId before replacing it.
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
@@ -4078,6 +4340,8 @@ class MusicService :
         normalizationProcessor: VolumeNormalizationAudioProcessor,
         eqProcessor: CustomEqualizerAudioProcessor,
         silenceProcessor: SilenceDetectorAudioProcessor,
+        bpmProcessor: BpmAudioProcessor,
+        effectsProcessor: AudioEffectsProcessor,
         useAudioTrackPlaybackParams: Boolean,
     ) = object : DefaultRenderersFactory(this) {
         override fun buildAudioRenderers(
@@ -4138,6 +4402,10 @@ class MusicService :
                         normalizationProcessor,
                         eqProcessor,
                         silenceProcessor,
+                        // M Music v1.10 (#9): aprende el ritmo mientras suena.
+                        bpmProcessor,
+                        // M Music v1.10 (efectos #84–#93).
+                        effectsProcessor,
                     ),
                     SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
                     SonicAudioProcessor(),
@@ -4147,6 +4415,19 @@ class MusicService :
 
     // M Music v1.8 (#94): voz que anuncia la canción que empieza a sonar.
     private var voiceAnnouncer: VoiceAnnouncer? = null
+
+    // M Music v1.10 (#121–#123): control remoto por Wi-Fi.
+    private var remoteControlServer: RemoteControlServer? = null
+
+    // M Music v1.10 (grupo 9): radio con locutor que no repite.
+    private val radioPlayedIds = mutableSetOf<String>()
+    private var radioSkipStreak = 0
+
+    // M Music v1.10 (grupo 8): salud y bienestar.
+    private var healthMonitor: HealthMonitor? = null
+
+    // M Music v1.10 (grupo 8): alertas del entorno.
+    private var environmentAlertMonitor: EnvironmentAlertMonitor? = null
 
     // M Music v1.9 (#98): estado para los anuncios de lo que pasa.
     // lastSongAnnouncementMs evita decir "Reproduciendo" justo después
@@ -4162,8 +4443,10 @@ class MusicService :
     // del fin de una sesión de descargas).
     private var lastActiveDownloadCount = 0
 
-    private fun maybeAnnounceSong(mediaItem: MediaItem) {
-        if (!dataStore.get(AnnounceSongKey, false)) return
+    // M Music v1.10 (grupo 9): con la radio que no repite, el locutor
+    // anuncia cada canción aunque el anuncio general esté apagado.
+    private fun maybeAnnounceSong(mediaItem: MediaItem, force: Boolean = false) {
+        if (!force && !dataStore.get(AnnounceSongKey, false)) return
         val metadata = mediaItem.metadata ?: return
         val title = metadata.title.toString()
         if (title.isBlank()) return
@@ -4172,8 +4455,7 @@ class MusicService :
         lastSongAnnouncementMs = System.currentTimeMillis()
         scope.launch(Dispatchers.IO) {
             try {
-                val announcer =
-                    voiceAnnouncer ?: VoiceAnnouncer(applicationContext).also { voiceAnnouncer = it }
+                val announcer = getVoiceAnnouncer()
                 announcer.speak(text)
             } catch (e: Exception) {
                 Timber.tag(TAG).w(e, "Could not announce song")
@@ -4189,8 +4471,7 @@ class MusicService :
         if (text.isBlank()) return
         scope.launch(Dispatchers.IO) {
             try {
-                val announcer =
-                    voiceAnnouncer ?: VoiceAnnouncer(applicationContext).also { voiceAnnouncer = it }
+                val announcer = getVoiceAnnouncer()
                 announcer.speak(text)
             } catch (e: Exception) {
                 Timber.tag(TAG).w(e, "Could not announce event")
@@ -4422,6 +4703,18 @@ class MusicService :
         // reproductor que pausar.
         NotificationPauseController.player = null
 
+        // M Music v1.10 (#121–#123): apagar el control remoto.
+        remoteControlServer?.stop()
+        remoteControlServer = null
+
+        // M Music v1.10 (grupo 8): apagar el monitor de salud.
+        healthMonitor?.stop()
+        healthMonitor = null
+
+        // M Music v1.10 (grupo 8): apagar las alertas del entorno.
+        environmentAlertMonitor?.shutdown()
+        environmentAlertMonitor = null
+
         if (!::player.isInitialized) {
             try {
                 scope.cancel()
@@ -4556,6 +4849,12 @@ class MusicService :
         when (intent?.action) {
             ACTION_ALARM_TRIGGER -> {
                 handleAlarmTrigger(intent)
+            }
+
+            // M Music v1.10 (#101–#105): rutinas (y lugares, que usan la
+            // misma acción de poner una lista).
+            ACTION_ROUTINE_TRIGGER -> {
+                handleRoutineTrigger(intent)
             }
 
             MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
@@ -4693,6 +4992,84 @@ class MusicService :
             }
 
             else -> null
+        }
+    }
+
+    // M Music v1.10 (#101–#105): ejecuta la acción de una rutina.
+    private fun handleRoutineTrigger(intent: Intent) {
+        // Volver a programar las rutinas para el día siguiente.
+        scope.launch(Dispatchers.IO) {
+            try {
+                com.diego.mmc.playback.routines.RoutineScheduler.scheduleFromPreferences(this@MusicService)
+            } catch (t: Throwable) {
+                Timber.tag(TAG).e(t, "Failed to reschedule routines after trigger")
+            }
+        }
+        val action = intent.getStringExtra(EXTRA_ROUTINE_ACTION).orEmpty()
+        val playlistId = intent.getStringExtra(EXTRA_ROUTINE_PLAYLIST_ID).orEmpty()
+        val message = intent.getStringExtra(EXTRA_ROUTINE_MESSAGE).orEmpty()
+        val volume = intent.getIntExtra(EXTRA_ROUTINE_VOLUME, 50)
+        val packageName = intent.getStringExtra(EXTRA_ROUTINE_PACKAGE).orEmpty()
+        Timber.tag("Routine").i("Routine triggered: action=$action playlist=$playlistId")
+        when (action) {
+            "play_playlist" -> {
+                if (playlistId.isNotBlank()) playPlaylistNow(playlistId)
+            }
+            "speak" -> {
+                scope.launch {
+                    getVoiceAnnouncer().speak(message)
+                }
+            }
+            "volume" -> {
+                val audioManager = getSystemService(AUDIO_SERVICE) as? android.media.AudioManager
+                audioManager?.let {
+                    val max = it.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                    it.setStreamVolume(
+                        android.media.AudioManager.STREAM_MUSIC,
+                        (volume / 100f * max).toInt().coerceIn(0, max),
+                        0,
+                    )
+                }
+            }
+            "silence" -> {
+                if (player.isPlaying) player.pause()
+            }
+            "open_app" -> {
+                val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { launchIntent?.let { startActivity(it) } }
+            }
+        }
+    }
+
+    // M Music v1.10: pone una lista local (misma lógica que la alarma).
+    private fun playPlaylistNow(playlistId: String) {
+        scope.launch {
+            try {
+                val playlistSongs =
+                    withContext(Dispatchers.IO) {
+                        database.playlistSongs(playlistId).first()
+                    }
+                if (playlistSongs.isEmpty()) return@launch
+                val items = playlistSongs.map { it.song.toMediaItem() }
+                val playlistName =
+                    withContext(Dispatchers.IO) {
+                        database.playlist(playlistId).first()?.playlist?.name
+                    }
+                player.stop()
+                player.clearMediaItems()
+                playQueue(
+                    ListQueue(
+                        title = playlistName,
+                        items = items,
+                        startIndex = 0,
+                        position = 0L,
+                    ),
+                    playWhenReady = true,
+                )
+            } catch (t: Throwable) {
+                Timber.tag(TAG).e(t, "Failed to start routine playlist playback")
+            }
         }
     }
 
@@ -5152,10 +5529,23 @@ class MusicService :
     }
 
     companion object {
+        // M Music v1.10 (grupo 9): saltos seguidos máximos al evitar
+        // repetir canciones en la radio.
+        private const val MAX_RADIO_SKIPS = 10
+
         const val ACTION_ALARM_TRIGGER = "com.diego.mmc.action.ALARM_TRIGGER"
         const val EXTRA_ALARM_ID = "extra_alarm_id"
         const val EXTRA_ALARM_PLAYLIST_ID = "extra_alarm_playlist_id"
         const val EXTRA_ALARM_RANDOM_SONG = "extra_alarm_random_song"
+
+        // M Music v1.10 (#101–#105): rutinas.
+        const val ACTION_ROUTINE_TRIGGER = "com.diego.mmc.action.ROUTINE_TRIGGER"
+        const val EXTRA_ROUTINE_ID = "extra_routine_id"
+        const val EXTRA_ROUTINE_ACTION = "extra_routine_action"
+        const val EXTRA_ROUTINE_PLAYLIST_ID = "extra_routine_playlist_id"
+        const val EXTRA_ROUTINE_MESSAGE = "extra_routine_message"
+        const val EXTRA_ROUTINE_VOLUME = "extra_routine_volume"
+        const val EXTRA_ROUTINE_PACKAGE = "extra_routine_package"
 
         const val ROOT = "root"
         const val SONG = "song"

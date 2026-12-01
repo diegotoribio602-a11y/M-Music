@@ -83,6 +83,7 @@ import com.diego.mmc.constants.QuickPicksKey
 import com.diego.mmc.constants.RandomizeHomeOrderKey
 import com.diego.mmc.constants.SYSTEM_DEFAULT
 import com.diego.mmc.constants.ShowArtistDescriptionKey
+import com.diego.mmc.constants.NewReleasesAlertsKey
 import com.diego.mmc.constants.ShowMostStatsPlaylistsKey
 import com.diego.mmc.constants.ShowArtistSubscriberCountKey
 import com.diego.mmc.constants.ShowMonthlyListenersKey
@@ -96,6 +97,7 @@ import com.diego.mmc.ui.component.DraggableLyricsProviderItem
 import com.diego.mmc.ui.component.DraggableLyricsProviderList
 import com.diego.mmc.lyrics.LyricsProviderRegistry
 import com.diego.mmc.ui.utils.backToMain
+import com.diego.mmc.utils.BackgroundWorkScheduler
 import com.diego.mmc.utils.rememberEnumPreference
 import com.diego.mmc.utils.rememberPreference
 import java.net.Proxy
@@ -138,6 +140,9 @@ fun ContentSettings(
     val (showWrappedCard, onShowWrappedCardChange) = rememberPreference(key = ShowWrappedCardKey, defaultValue = false)
     val (showMostStatsPlaylists, onShowMostStatsPlaylistsChange) =
         rememberPreference(key = ShowMostStatsPlaylistsKey, defaultValue = true)
+    // M Music v1.10 (#127): avisos de lanzamientos nuevos (activado por defecto).
+    val (newReleasesAlerts, onNewReleasesAlertsChange) =
+        rememberPreference(key = NewReleasesAlertsKey, defaultValue = true)
     val (randomizeHomeOrder, onRandomizeHomeOrderChange) = rememberPreference(
         RandomizeHomeOrderKey,
         defaultValue = true
@@ -1108,6 +1113,34 @@ fun ContentSettings(
                         )
                     },
                     onClick = { showQuickPicksDialog = true }
+                ),
+                // M Music v1.10 (#127): avisos de lanzamientos nuevos.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.notification),
+                    title = { Text(stringResource(R.string.new_releases_alerts)) },
+                    description = { Text(stringResource(R.string.new_releases_alerts_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = newReleasesAlerts,
+                            onCheckedChange = {
+                                onNewReleasesAlertsChange(it)
+                                BackgroundWorkScheduler.setNewReleasesAlertsEnabled(context, it)
+                            },
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (newReleasesAlerts) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = {
+                        onNewReleasesAlertsChange(!newReleasesAlerts)
+                        BackgroundWorkScheduler.setNewReleasesAlertsEnabled(context, !newReleasesAlerts)
+                    }
                 )
             )
         )

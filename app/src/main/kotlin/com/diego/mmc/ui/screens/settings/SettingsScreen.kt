@@ -97,6 +97,46 @@ fun SettingsScreen(
                     title = { Text(stringResource(R.string.player_and_audio)) },
                     onClick = { navController.navigate("settings/player") }
                 ),
+                // M Music v1.10 (efectos #84–#93): reverberación, 8D, ambiente…
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.graphic_eq),
+                    title = { Text(stringResource(R.string.audio_effects)) },
+                    onClick = { navController.navigate("settings/effects") }
+                ),
+                // M Music v1.10 (#101–#109): rutinas, lugares y cápsulas.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.timer),
+                    title = { Text(stringResource(R.string.routines)) },
+                    onClick = { navController.navigate("routines") }
+                ),
+                // M Music v1.10 (#23): radio por estado de ánimo.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.radio),
+                    title = { Text(stringResource(R.string.mood_radio)) },
+                    description = { Text(stringResource(R.string.mood_radio_desc)) },
+                    onClick = { navController.navigate("mood_radio") }
+                ),
+                // M Music v1.10 (grupo 7): asistente por voz.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.mic),
+                    title = { Text(stringResource(R.string.voice_orders)) },
+                    description = { Text(stringResource(R.string.voice_orders_desc)) },
+                    onClick = { navController.navigate("settings/assistant") }
+                ),
+                // M Music v1.10 (grupo 8): salud y bienestar.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.favorite),
+                    title = { Text(stringResource(R.string.health_wellbeing)) },
+                    description = { Text(stringResource(R.string.hearing_protection_desc)) },
+                    onClick = { navController.navigate("settings/health") }
+                ),
+                // M Music v1.10 (grupo 9): rankings.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.trending_up),
+                    title = { Text(stringResource(R.string.rankings)) },
+                    description = { Text(stringResource(R.string.ranking_period)) },
+                    onClick = { navController.navigate("rankings") }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.language),
                     title = { Text(stringResource(R.string.content)) },

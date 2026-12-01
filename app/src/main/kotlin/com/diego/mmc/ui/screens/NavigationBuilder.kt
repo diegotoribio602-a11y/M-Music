@@ -46,9 +46,12 @@ import com.diego.mmc.ui.screens.settings.AboutScreen
 import com.diego.mmc.ui.screens.settings.AiSettings
 import com.diego.mmc.ui.screens.settings.AndroidAutoSettings
 import com.diego.mmc.ui.screens.settings.AppearanceSettings
+import com.diego.mmc.ui.screens.settings.AssistantSettings
 import com.diego.mmc.ui.screens.settings.BackupAndRestore
 import com.diego.mmc.ui.screens.settings.ContentSettings
 import com.diego.mmc.ui.screens.settings.DarkMode
+import com.diego.mmc.ui.screens.settings.EffectsSettingsScreen
+import com.diego.mmc.ui.screens.settings.HealthSettings
 import com.diego.mmc.ui.screens.settings.PlayerSettings
 import com.diego.mmc.ui.screens.settings.PrivacySettings
 import com.diego.mmc.ui.screens.settings.RomanizationSettings
@@ -377,6 +380,19 @@ fun NavGraphBuilder.navigationBuilder(
         PlayerSettings(navController)
     }
 
+    // M Music v1.10 (efectos #84–#93).
+    composable("settings/effects") {
+        EffectsSettingsScreen(navController)
+    }
+
+    composable("hearing_test") {
+        HearingTestScreen(navController)
+    }
+
+    composable("visualizer") {
+        VisualizerScreen(navController)
+    }
+
     composable("settings/storage") {
         StorageSettings(navController)
     }
@@ -432,6 +448,53 @@ fun NavGraphBuilder.navigationBuilder(
         EqScreen()
     }
 
+    // M Music v1.10 (#9): Modo DJ.
+    composable("dj_mode") {
+        DJScreen(navController)
+    }
+
+    // M Music v1.10 (#101–#109): rutinas, lugares y cápsulas.
+    composable("routines") {
+        RoutinesScreen(navController)
+    }
+
+    // M Music v1.10 (grupo 7): ajustes del asistente por voz.
+    composable("settings/assistant") {
+        AssistantSettings(navController)
+    }
+
+    // M Music v1.10 (grupo 8): salud y bienestar.
+    composable("settings/health") {
+        HealthSettings(navController)
+    }
+    composable("breathing") {
+        BreathingScreen(navController)
+    }
+    composable("compass") {
+        CompassScreen(navController)
+    }
+    composable("desk_clock") {
+        DeskClockScreen(navController)
+    }
+    composable("dedications") {
+        DedicationsScreen(navController)
+    }
+
+    // M Music v1.10 (grupo 9): rankings.
+    composable("rankings") {
+        RankingsScreen(navController)
+    }
+
+    // M Music v1.10 (#146): modo prestado.
+    composable("borrowed_mode") {
+        BorrowedModeScreen(navController)
+    }
+
+    // M Music v1.10 (#23): radio por estado de ánimo.
+    composable("mood_radio") {
+        MoodRadioScreen(navController)
+    }
+
     composable("eq_wizard") {
         WizardScreen(onNavigateBack = {
             navController.popBackStack()
@@ -449,6 +512,20 @@ fun NavGraphBuilder.navigationBuilder(
             ),
     ) {
         RecognitionScreen(navController, it.arguments?.getBoolean("autoStart") ?: false)
+    }
+
+    // M Music v1.10 (#99, #100): asistente por voz.
+    composable(
+        route = "voice_assistant?autoStart={autoStart}",
+        arguments =
+            listOf(
+                navArgument("autoStart") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+            ),
+    ) {
+        VoiceAssistantScreen(navController, it.arguments?.getBoolean("autoStart") ?: false)
     }
 
     composable("recognition_history") {

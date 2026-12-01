@@ -750,6 +750,24 @@ fun PlayerMenu(
                                     },
                                 ),
                             )
+                            // M Music v1.10 (#9): Modo DJ.
+                            add(
+                                Material3MenuItemData(
+                                    title = { Text(text = stringResource(R.string.dj_mode)) },
+                                    description = { Text(text = stringResource(R.string.dj_mode_desc)) },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.shuffle),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    },
+                                    onClick = {
+                                        navController.navigate("dj_mode")
+                                        onDismiss()
+                                    },
+                                ),
+                            )
                             add(
                                 Material3MenuItemData(
                                     title = { Text(text = stringResource(R.string.system_equalizer)) },

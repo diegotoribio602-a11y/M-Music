@@ -39,6 +39,7 @@ import androidx.navigation.NavController
 import com.diego.mmc.BuildConfig
 import com.diego.mmc.LocalPlayerAwareWindowInsets
 import com.diego.mmc.R
+import com.diego.mmc.constants.AutoUpdateKey
 import com.diego.mmc.constants.CheckForUpdatesKey
 import com.diego.mmc.constants.UpdateNotificationsEnabledKey
 import com.diego.mmc.ui.component.IconButton
@@ -58,6 +59,8 @@ fun UpdaterScreen(
 ) {
     val (checkForUpdates, onCheckForUpdatesChange) = rememberPreference(CheckForUpdatesKey, true)
     val (updateNotifications, onUpdateNotificationsChange) = rememberPreference(UpdateNotificationsEnabledKey, true)
+    // M Music v1.10: actualización automática (activada por defecto).
+    val (autoUpdate, onAutoUpdateChange) = rememberPreference(AutoUpdateKey, true)
 
     val context = LocalContext.current
     var isChecking by remember { mutableStateOf(false) }
@@ -162,6 +165,21 @@ fun UpdaterScreen(
                                     )
                                 },
                                 onClick = { onUpdateNotificationsChange(!updateNotifications) },
+                            ),
+                        )
+                        // M Music v1.10: actualización automática.
+                        add(
+                            Material3SettingsItem(
+                                title = { Text(stringResource(R.string.auto_update)) },
+                                description = { Text(stringResource(R.string.auto_update_desc)) },
+                                icon = painterResource(R.drawable.download),
+                                trailingContent = {
+                                    Switch(
+                                        checked = autoUpdate,
+                                        onCheckedChange = onAutoUpdateChange,
+                                    )
+                                },
+                                onClick = { onAutoUpdateChange(!autoUpdate) },
                             ),
                         )
                     }

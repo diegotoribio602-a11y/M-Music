@@ -69,12 +69,19 @@ import com.diego.mmc.constants.AutoSkipNextOnErrorKey
 import com.diego.mmc.constants.AutoplayKey
 import com.diego.mmc.constants.DisableLoadMoreWhenRepeatAllKey
 import com.diego.mmc.constants.EnableGoogleCastKey
+import com.diego.mmc.constants.RadioNoRepeatKey
 import com.diego.mmc.constants.HistoryDuration
 import com.diego.mmc.constants.KeepScreenOn
 import com.diego.mmc.constants.LoudnessLevel
 import com.diego.mmc.constants.LoudnessLevelKey
 import com.diego.mmc.constants.PauseOnMute
 import com.diego.mmc.constants.PauseOnNotificationKey
+import com.diego.mmc.constants.ReadNotificationBodyKey
+import com.diego.mmc.constants.ReadNotificationsCarOnlyKey
+import com.diego.mmc.constants.ReadNotificationsKey
+import com.diego.mmc.constants.RemoteControlAddressKey
+import com.diego.mmc.constants.RemoteControlKey
+import com.diego.mmc.constants.RemoteControlPinKey
 import com.diego.mmc.constants.PersistentQueueKey
 import com.diego.mmc.constants.PersistentShuffleAcrossQueuesKey
 import com.diego.mmc.constants.PreventDuplicateTracksInQueueKey
@@ -88,6 +95,7 @@ import com.diego.mmc.constants.SkipSilenceKey
 import com.diego.mmc.constants.StopMusicOnTaskClearKey
 import com.diego.mmc.constants.VarispeedKey
 import com.diego.mmc.ui.component.DefaultDialog
+import com.diego.mmc.ui.component.TextFieldDialog
 import com.diego.mmc.ui.component.EnumDialog
 import com.diego.mmc.ui.component.IconButton
 import com.diego.mmc.ui.component.Material3SettingsGroup
@@ -191,6 +199,11 @@ fun PlayerSettings(
         DisableLoadMoreWhenRepeatAllKey,
         defaultValue = false
     )
+    // M Music v1.10 (grupo 9): radio con locutor que no repite.
+    val (radioNoRepeat, onRadioNoRepeatChange) = rememberPreference(
+        RadioNoRepeatKey,
+        defaultValue = false
+    )
     val (autoDownloadOnLike, onAutoDownloadOnLikeChange) = rememberPreference(
         AutoDownloadOnLikeKey,
         defaultValue = false
@@ -236,6 +249,32 @@ fun PlayerSettings(
         PauseOnNotificationKey,
         defaultValue = false
     )
+    // M Music v1.10 (#118–#123): leer notificaciones y control remoto.
+    val (readNotifications, onReadNotificationsChange) = rememberPreference(
+        ReadNotificationsKey,
+        defaultValue = false
+    )
+    val (readNotificationsCarOnly, onReadNotificationsCarOnlyChange) = rememberPreference(
+        ReadNotificationsCarOnlyKey,
+        defaultValue = false
+    )
+    val (readNotificationBody, onReadNotificationBodyChange) = rememberPreference(
+        ReadNotificationBodyKey,
+        defaultValue = true
+    )
+    val (remoteControl, onRemoteControlChange) = rememberPreference(
+        RemoteControlKey,
+        defaultValue = false
+    )
+    val (remoteControlPin, onRemoteControlPinChange) = rememberPreference(
+        RemoteControlPinKey,
+        defaultValue = ""
+    )
+    val (remoteControlAddress, _) = rememberPreference(
+        RemoteControlAddressKey,
+        defaultValue = ""
+    )
+    var showPinDialog by remember { mutableStateOf(false) }
     val (resumeOnBluetoothConnect, onResumeOnBluetoothConnectChange) = rememberPreference(
         ResumeOnBluetoothConnectKey,
         defaultValue = false
@@ -1019,6 +1058,28 @@ fun PlayerSettings(
                     },
                     onClick = { onDisableLoadMoreWhenRepeatAllChange(!disableLoadMoreWhenRepeatAll) }
                 ),
+                // M Music v1.10 (grupo 9): radio con locutor que no repite.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.radio),
+                    title = { Text(stringResource(R.string.radio_no_repeat)) },
+                    description = { Text(stringResource(R.string.radio_no_repeat_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = radioNoRepeat,
+                            onCheckedChange = onRadioNoRepeatChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (radioNoRepeat) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onRadioNoRepeatChange(!radioNoRepeat) }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.download),
                     title = { Text(stringResource(R.string.auto_download_on_like)) },
@@ -1390,6 +1451,28 @@ fun PlayerSettings(
             }
         }
 
+        // M Music v1.10 (#118): leer notificaciones en voz alta — usa el
+        // mismo permiso de acceso a notificaciones que #15.
+        val toggleReadNotifications: () -> Unit = {
+            if (!readNotifications) {
+                val granted =
+                    NotificationManagerCompat.getEnabledListenerPackages(context)
+                        .contains(context.packageName)
+                if (granted) {
+                    onReadNotificationsChange(true)
+                } else {
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.notification_access_needed),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
+            } else {
+                onReadNotificationsChange(false)
+            }
+        }
+
         Material3SettingsGroup(
             title = stringResource(R.string.misc),
             items = listOf(
@@ -1458,6 +1541,108 @@ fun PlayerSettings(
                     },
                     onClick = { togglePauseOnNotification() }
                 ),
+                // M Music v1.10 (#118–#120): leer notificaciones en voz alta.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.volume_up),
+                    title = { Text(stringResource(R.string.read_notifications)) },
+                    description = { Text(stringResource(R.string.read_notifications_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = readNotifications,
+                            onCheckedChange = { toggleReadNotifications() },
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (readNotifications) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { toggleReadNotifications() }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.ic_android_auto),
+                    title = { Text(stringResource(R.string.read_notifications_car_only)) },
+                    description = { Text(stringResource(R.string.read_notifications_car_only_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = readNotificationsCarOnly,
+                            onCheckedChange = onReadNotificationsCarOnlyChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (readNotificationsCarOnly) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onReadNotificationsCarOnlyChange(!readNotificationsCarOnly) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.notification),
+                    title = { Text(stringResource(R.string.read_notification_body)) },
+                    description = { Text(stringResource(R.string.read_notification_body_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = readNotificationBody,
+                            onCheckedChange = onReadNotificationBodyChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (readNotificationBody) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onReadNotificationBodyChange(!readNotificationBody) }
+                ),
+                // M Music v1.10 (#121–#123): control remoto por Wi-Fi.
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.cast),
+                    title = { Text(stringResource(R.string.remote_control)) },
+                    description = {
+                        Text(
+                            stringResource(R.string.remote_control_desc) +
+                                if (remoteControlAddress.isNotBlank()) "\n${stringResource(R.string.remote_control_address)}: $remoteControlAddress" else "",
+                        )
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = remoteControl,
+                            onCheckedChange = onRemoteControlChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (remoteControl) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onRemoteControlChange(!remoteControl) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.key),
+                    title = { Text(stringResource(R.string.remote_control_pin)) },
+                    description = {
+                        Text(
+                            if (remoteControlPin.isBlank()) stringResource(R.string.remote_control_pin_empty)
+                            else stringResource(R.string.remote_control_pin_set),
+                        )
+                    },
+                    onClick = { showPinDialog = true }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.bluetooth),
                     title = { Text(stringResource(R.string.resume_on_bluetooth_connect)) },
@@ -1517,4 +1702,17 @@ fun PlayerSettings(
             }
         }
     )
+
+    // M Music v1.10 (#121–#123): PIN del control remoto (4 cifras).
+    if (showPinDialog) {
+        TextFieldDialog(
+            title = { Text(stringResource(R.string.remote_control_pin)) },
+            initialTextFieldValue = androidx.compose.ui.text.input.TextFieldValue(remoteControlPin),
+            placeholder = { Text("1234") },
+            isInputValid = { it.length == 4 && it.all { c -> c.isDigit() } },
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword,
+            onDone = { onRemoteControlPinChange(it) },
+            onDismiss = { showPinDialog = false },
+        )
+    }
 }

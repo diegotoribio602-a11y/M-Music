@@ -57,6 +57,8 @@ import com.diego.mmc.constants.CropAlbumArtKey
 import com.diego.mmc.constants.DefaultOpenTabKey
 import com.diego.mmc.constants.DensityScale
 import com.diego.mmc.constants.DensityScaleKey
+import com.diego.mmc.constants.SeasonalIconAliasKey
+import com.diego.mmc.constants.SeasonalIconsKey
 import com.diego.mmc.constants.ColorBlindModeKey
 import com.diego.mmc.constants.FontScale
 import com.diego.mmc.constants.FontScaleKey
@@ -116,6 +118,7 @@ import com.diego.mmc.ui.theme.DefaultThemeColor
 import com.diego.mmc.ui.theme.PlayerSliderColors
 import com.diego.mmc.ui.utils.backToMain
 import com.diego.mmc.utils.IconUtils
+import com.diego.mmc.utils.SeasonalIcon
 import com.diego.mmc.utils.rememberEnumPreference
 import com.diego.mmc.utils.rememberPreference
 import kotlinx.coroutines.launch
@@ -288,6 +291,15 @@ fun AppearanceSettings(
     val (colorBlindMode, onColorBlindModeChange) = rememberPreference(
         ColorBlindModeKey,
         defaultValue = false,
+    )
+    // M Music v1.10 (#145): iconos de temporada según la fecha.
+    val (seasonalIcons, onSeasonalIconsChange) = rememberPreference(
+        SeasonalIconsKey,
+        defaultValue = true,
+    )
+    val (seasonalIconAlias, onSeasonalIconAliasChange) = rememberPreference(
+        SeasonalIconAliasKey,
+        defaultValue = "",
     )
     var showFontScaleDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -1618,6 +1630,47 @@ fun AppearanceSettings(
                             )
                         },
                         onClick = { showDefaultChipDialog = true },
+                    ),
+                    // M Music v1.10 (#145): iconos de temporada.
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.palette),
+                        title = { Text(stringResource(R.string.seasonal_icons)) },
+                        description = { Text(stringResource(R.string.seasonal_icons_desc)) },
+                        trailingContent = {
+                            Switch(
+                                checked = seasonalIcons,
+                                onCheckedChange = { checked ->
+                                    onSeasonalIconsChange(checked)
+                                    val next =
+                                        SeasonalIcon.apply(
+                                            iconContext,
+                                            checked,
+                                            seasonalIconAlias,
+                                        )
+                                    onSeasonalIconAliasChange(next)
+                                },
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (seasonalIcons) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
+                        onClick = {
+                            val checked = !seasonalIcons
+                            onSeasonalIconsChange(checked)
+                            val next =
+                                SeasonalIcon.apply(
+                                    iconContext,
+                                    checked,
+                                    seasonalIconAlias,
+                                )
+                            onSeasonalIconAliasChange(next)
+                        }
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.swipe),
